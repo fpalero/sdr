@@ -1,0 +1,23 @@
+# pixi environments (rebuilt from pixi.lock)
+.pixi/
+!.pixi/config.toml
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# Raw I/Q captures: ~78 MB each and reproducible from the dongle.
+*.bin
+
+# Receiver run artifacts: scan records, logs and the cached GPS almanac,
+# all regenerated on the next run.
+sdr/sources/output/
+sdr/sources/celestrack/
+sdr/sources/sat*.txt
+sdr/gps_data.txt
+
+# Scratch copy of the SIGNUS config; signus.cfg is the tracked one.
+*.tmp.cfg
+
+# Local agent permissions, with absolute paths from this machine.
+.claude/

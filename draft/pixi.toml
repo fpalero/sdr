@@ -1,0 +1,21 @@
+[workspace]
+name = "signals"
+version = "0.1.0"
+description = "L1 antenna smoke test (RTL-SDR 1575.42 MHz)"
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[dependencies]
+python = ">=3.11,<3.14"
+numpy = "*"
+matplotlib = "*"
+setuptools = "<81"
+
+[pypi-dependencies]
+pyrtlsdr = "==0.3.0"
+matplotlib = "*"
+
+[tasks]
+record = "python l1_recorder.py --duration 10 --gain 40 --out l1_test.bin"
+noise-ref = "python l1_recorder.py --duration 5 --gain 40 --out noise_ref.bin"
+active = "python l1_recorder.py --duration 10 --gain 40 --bias-t --out l1_active.bin"

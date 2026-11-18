@@ -1,0 +1,114 @@
+from datetime import datetime
+import sys
+
+import numpy as np
+import pytz
+import zmq
+
+from sdr.src.acq.acq import acquire_prn, estimate_noise_variance
+from sdr.src.capture.capture_signal import start_capture_rtlsdr, stop_capture_rtlsdr
+from sdr.src.codes.gps_code import compute_gps_ca_code, get_local_code
+
+# GPS L1 carrier.
+CENTER_FREQ_HZ = 1575.42e6
+
+
+def processing(timeout: int, params: dict):
+    """
+    Acquire GPS satellites from the captured stream, yielding one scan
+    record per processed block.
+
+    The plottable views of the signal are published by the capture stage,
+    at the rate blocks arrive; this only reports acquisition results.
+
+    Yields:
+        scan: dict with the scan timestamp and the satellites acquired
+              ("sats", empty when the scan detected nothing).
+    """
+    capture_thread = start_capture_rtlsdr(freq=CENTER_FREQ_HZ, rate=params["CAPTURE-RATE-HZ"], gain="49.6", duration=0.25, bias_t=False)
+
+    context = zmq.Context()
+    socket = context.socket(zmq.SUB)
+    socket.setsockopt(zmq.CONFLATE, 1)
+    socket.setsockopt(zmq.SUBSCRIBE, b"")
+    socket.connect("tcp://localhost:5555")
+
+    with open("./sources/ascii/intro.txt", "r") as f:
+        for line in f:
+            print(line, end="")
+
+    n_samples = int(round(float(params["COH-TIME-S"]) * float(params["RAW-FS-HZ"])))
+    n_needed = params["N-NONCOH"] * n_samples
+
+    # Precompute the local code replica for every PRN once, instead of
+    # regenerating it on every scan.
+    local_codes = {}
+    for prn in params["GPS-PRN"]:
+        code = compute_gps_ca_code(prn)
+        local_codes[prn] = get_local_code(code, n_samples, float(params["RAW-FS-HZ"]), float(params["CHIP-RATE-HZ"]))
+
+    try:
+        RUN = True
+        end_time = datetime.now().timestamp() + timeout if timeout > 0 else float('inf')
+        
+        while RUN:
+            if not socket.poll(500):
+                if not capture_thread.is_alive():
+                    print("ERROR: capture thread stopped", file=sys.stderr)
+                    return
+                continue
+
+            raw = socket.recv()
+            samples = np.frombuffer(raw, dtype=np.complex64)
+
+            if samples.size < n_needed:
+                print("WARNING: received %d samples, acquisition needs %d"% (samples.size, n_needed), file=sys.stderr)
+                continue
+
+            samples = samples[:n_needed]
+
+            # Remove DC/LO-leakage spike at the centre frequency before
+            # correlation: subtract the mean of the block.
+            samples = samples - samples.mean()
+
+            # Estimate the noise variance once per scan (reused for all PRNs).
+            n_blocks = params["N-NONCOH"]
+            last_block = samples[(n_blocks - 1) * n_samples:n_blocks * n_samples]
+            noise_variance = estimate_noise_variance(last_block, params["FIF-HZ"], params["RAW-FS-HZ"], params["REPLICA-RATE-HZ"])
+
+            sats = []
+            for prn in params["GPS-PRN"]:
+                local_code = local_codes[prn]
+
+                acq = acquire_prn(samples, local_code, params, params["RAW-FS-HZ"], params["FIF-HZ"], noise_variance=noise_variance)
+
+                if acq["DETECTED"]:
+                    sats.append({
+                        "sat": "%s%02d" % ('G', prn),
+                        "prn": prn,
+                        "doppler_hz": float(acq["DOPPLER-HZ"]),
+                        "code_delay_chips": float(acq["CODE-DELAY-CHIPS"]),
+                        "cn0_dbhz": float(acq["CN0-DBHZ"]),
+                        "margin": float(acq["PEAK"] / acq["THRESHOLD"]),
+                    })
+
+            ts = datetime.now().timestamp()
+            yield {
+                "t": ts,
+                "time_utc": datetime.fromtimestamp(ts, tz=pytz.UTC).isoformat(),
+                "fs_hz": float(params["RAW-FS-HZ"]),
+                "f_center_hz": CENTER_FREQ_HZ,
+                "noise_var": float(noise_variance),
+                "sats": sats,
+            }
+
+            if datetime.now().timestamp() > end_time:
+                print("INFO: timeout reached, stopping acquisition.", file=sys.stderr)
+                break
+
+    except KeyboardInterrupt:
+        print("Stopping capture...", file=sys.stderr)
+    finally:
+        stop_capture_rtlsdr()
+        socket.close(linger=0)
+        context.term()

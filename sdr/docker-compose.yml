@@ -1,0 +1,20 @@
+services:
+  sdr:
+    build: .
+    image: signus-sdr
+    volumes:
+      # The dongle is claimed at runtime by enumerating the bus, not through
+      # a fixed device node, so the whole USB bus has to be visible.
+      - /dev/bus/usb:/dev/bus/usb
+      # Scan records, raw dumps and the cached almanac outlive the container.
+      - ./sources/output:/app/sdr/sources/output
+      - ./sources/celestrack:/app/sdr/sources/celestrack
+    # 189 is the usb-device major: without the rule the bind mount exposes
+    # the node but the container is still denied opening it.
+    device_cgroup_rules:
+      - "c 189:* rmw"
+    ports:
+      - "5555:5555"
+      - "5556:5556"
+      - "5557:5557"
+    restart: "no"

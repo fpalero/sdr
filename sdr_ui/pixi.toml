@@ -1,0 +1,19 @@
+[workspace]
+authors = ["Claude AI <claude@anthropic.com>"]
+channels = ["conda-forge"]
+name = "sdr-ui"
+platforms = ["linux-64"]
+version = "0.1.0"
+
+[tasks]
+
+[dependencies]
+shiny = ">=1.9.0,<2"
+seaborn = ">=0.13.2,<0.14"
+pyzmq = ">=27.3.0,<28"
+
+[pypi-dependencies]
+faicons = ">=0.2.2, <0.3"
+shiny = "*"
+seaborn = "*"
+pandas = "*"

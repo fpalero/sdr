@@ -1,0 +1,14 @@
+services:
+  sdr-ui:
+    build: .
+    image: signus-sdr-ui
+    # ui/services/streams.py subscribes to tcp://localhost:5556 and :5557,
+    # so the dashboard has to see the receiver's ports as its own localhost.
+    # Host networking does that against the receiver's published ports, and
+    # also serves the dashboard on the host's port 8000.
+    network_mode: host
+    # Host networking means no port mapping: this is the port served on the
+    # host. 8000 is a common default to collide with, so it is overridable.
+    environment:
+      PORT: "${SDR_UI_PORT:-8000}"
+    restart: "no"

@@ -1,0 +1,12 @@
+# The environment is rebuilt from pixi.lock inside the image; copying the
+# host one in would shadow it with paths that do not exist there.
+.pixi/
+__pycache__/
+**/__pycache__/
+*.pyc
+.git/
+.gitignore
+.gitattributes
+Dockerfile
+.dockerignore
+docker-compose.yml
