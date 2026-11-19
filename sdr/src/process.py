@@ -13,7 +13,7 @@ from sdr.src.codes.gps_code import compute_gps_ca_code, get_local_code
 CENTER_FREQ_HZ = 1575.42e6
 
 
-def processing(timeout: int, params: dict, visible):
+def processing(timeout: int, params: dict, visible, tuning):
     """
     Acquire GPS satellites from the captured stream, yielding one scan
     record per processed block.
@@ -27,6 +27,12 @@ def processing(timeout: int, params: dict, visible):
             as it was when the receiver started, and handed to the capture
             stage, which publishes the same sky on the iq stream for the
             skyplot to draw.
+        tuning: a config.tuning.AcquisitionTuning. Also read once per scan,
+            and for the same reason: the dashboard rewrites it underneath,
+            and every satellite in a record has to have been searched over
+            the same Doppler grid and compared against the same threshold.
+            Only the parameters it owns change; the block geometry below is
+            fixed for the run.
 
     Yields:
         scan: dict with the scan timestamp and the satellites acquired
@@ -92,11 +98,18 @@ def processing(timeout: int, params: dict, visible):
             # to come from the same sky.
             prns = visible.prns()
 
+            # The same rule for the tunable parameters, and the one place
+            # they enter the DSP: the control API rewrites them from its own
+            # thread, so they are merged over the fixed configuration once
+            # here and the PRN loop below sees a single, settled set. A
+            # change that lands mid-scan takes effect on the next one.
+            scan_params = {**params, **tuning.snapshot()}
+
             sats = []
             for prn in prns:
                 local_code = local_code_for(prn)
 
-                acq = acquire_prn(samples, local_code, params, params["RAW-FS-HZ"], params["FIF-HZ"], noise_variance=noise_variance)
+                acq = acquire_prn(samples, local_code, scan_params, params["RAW-FS-HZ"], params["FIF-HZ"], noise_variance=noise_variance)
 
                 if acq["DETECTED"]:
                     sats.append({

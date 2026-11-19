@@ -4,9 +4,9 @@ import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure
 from shiny import reactive
-from shiny.express import render, ui
+from shiny.express import input, render, ui
 
-from ui.services import receiver
+from ui.services import receiver, tuning
 
 receiver.start()
 
@@ -51,6 +51,32 @@ SAT_TABLE_HEIGHT = "100%"
 # height and the plots crept up and down. Matches FIGSIZE's 3.2 in at the
 # default 100 dpi, so the margins tuned below still land where intended.
 PLOT_HEIGHT_PX = 320
+
+# What the sidebar offers for each acquisition parameter. Not the receiver's
+# limits, which it reports itself and enforces either way: these are the
+# settings worth trying. The Doppler bin sizes bracket the 125 Hz the
+# receiver ships with, by halves either way; the fine steps go down to 1 Hz,
+# past the point where the estimate is noise-limited rather than grid-
+# limited; the false-alarm rates span the range over which a scan goes from
+# reporting constant spurious detections to missing weak satellites.
+#
+# A value the receiver is already using is added to the list it belongs to,
+# so a receiver started from an edited signus.cfg shows its own setting
+# rather than silently snapping to the nearest offered one.
+DOPPLER_STEP_CHOICES_HZ = (25, 50, 125, 250, 500)
+FINE_STEP_CHOICES_HZ = (1, 5, 10, 25, 50)
+PFA_CHOICES = (1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8)
+
+# Shown while the receiver is unreachable, so the controls still render with
+# plausible positions instead of the page failing to load. Mirrors
+# signus.cfg's ACQ_GPS_* values; it is never sent anywhere, and the moment
+# the receiver answers its own values replace these.
+TUNING_FALLBACK = {
+    "DOPPLER-MAX-HZ": 9000.0,
+    "DOPPLER-STEP-HZ": 125.0,
+    "FINE-DOPPLER-STEP-HZ": 10.0,
+    "PFA": 1e-3,
+}
 
 ui.page_opts(title="SDR — GPS L1 acquisition", fillable=False)
 
@@ -120,6 +146,111 @@ def _age_label(age):
     if age > STALE_AFTER_S:
         return "stale %.1f s" % age
     return "%.0f ms" % (age * 1e3)
+
+
+def _initial_tuning():
+    """
+    What the receiver is acquiring with, read once as the page is built.
+
+    A failure here is not an error page: the receiver being down is a normal
+    state for a dashboard to be opened in, so the controls are built from
+    TUNING_FALLBACK and the reason is shown under them.
+    """
+    try:
+        return tuning.fetch(), None
+    except tuning.TuningError as e:
+        return ({"values": dict(TUNING_FALLBACK), "doppler_bins": None},
+                str(e))
+
+
+_tuning_initial, _tuning_initial_error = _initial_tuning()
+
+tuning_state = reactive.value(_tuning_initial)
+tuning_error = reactive.value(_tuning_initial_error)
+
+
+def _choices(offered, current):
+    """The offered values plus whatever the receiver is actually using."""
+    values = sorted({float(v) for v in offered} | {float(current)})
+
+    # Keyed by the formatted number: Shiny hands back the key as a string,
+    # and "%g" round-trips through float() exactly for every value here.
+    return {"%g" % value: "%g" % value for value in values}
+
+
+with ui.sidebar(width=330, open="desktop"):
+    ui.markdown("#### Acquisition")
+
+    _values = _tuning_initial["values"]
+
+    ui.input_slider("doppler_max", "Doppler search ± [Hz]",
+                    min=1000, max=25000, step=500,
+                    value=_values["DOPPLER-MAX-HZ"])
+
+    ui.input_select("doppler_step", "Doppler bin [Hz]",
+                    choices=_choices(DOPPLER_STEP_CHOICES_HZ,
+                                     _values["DOPPLER-STEP-HZ"]),
+                    selected="%g" % _values["DOPPLER-STEP-HZ"])
+
+    ui.input_select("fine_step", "Fine Doppler bin [Hz]",
+                    choices=_choices(FINE_STEP_CHOICES_HZ,
+                                     _values["FINE-DOPPLER-STEP-HZ"]),
+                    selected="%g" % _values["FINE-DOPPLER-STEP-HZ"])
+
+    ui.input_select("pfa", "False alarm probability",
+                    choices=_choices(PFA_CHOICES, _values["PFA"]),
+                    selected="%g" % _values["PFA"])
+
+    ui.input_action_button("apply_tuning", "Apply", class_="btn-primary")
+
+    @render.ui
+    def tuning_status():
+        if tuning_error() is not None:
+            return ui.markdown("**Not applied** — %s" % tuning_error())
+
+        state = tuning_state()
+        bins = state.get("doppler_bins")
+        if bins is None:
+            return ui.markdown("Receiver not reached yet.")
+
+        # The bin count is the cost of the setting and P_fa is its strictness,
+        # but they are not independent: the false-alarm rate is shared out
+        # over the whole search space, so widening the search tightens the
+        # threshold each bin has to clear. Both are shown because neither
+        # number means much on its own.
+        return ui.markdown(
+            "In force: **%d Doppler bins**, P_fa **%g** over the search space."
+            % (bins, state["values"]["PFA"]))
+
+
+@reactive.effect
+@reactive.event(input.apply_tuning)
+def _apply_tuning():
+    requested = {
+        "DOPPLER-MAX-HZ": float(input.doppler_max()),
+        "DOPPLER-STEP-HZ": float(input.doppler_step()),
+        "FINE-DOPPLER-STEP-HZ": float(input.fine_step()),
+        "PFA": float(input.pfa()),
+    }
+
+    # Only what moved. The receiver takes a partial set, and sending just the
+    # difference means its reply reports on the change that was asked for
+    # rather than restating the three controls that were left alone.
+    changes = {key: value for key, value in requested.items()
+               if value != tuning_state()["values"].get(key)}
+
+    if not changes:
+        tuning_error.set(None)
+        return
+
+    try:
+        tuning_state.set(tuning.update(changes))
+        tuning_error.set(None)
+    except tuning.TuningError as e:
+        # The receiver rejected it or never saw it; either way nothing
+        # changed there, so the sidebar keeps showing the values still in
+        # force and says why the new ones are not among them.
+        tuning_error.set(str(e))
 
 
 with ui.layout_columns():

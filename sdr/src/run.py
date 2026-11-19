@@ -6,9 +6,11 @@ import logging
 import zmq
 
 from sdr.src.config.config import load_config
+from sdr.src.config.tuning import AcquisitionTuning
 from sdr.src.logs.logger import auto_decorate_my_code_only, configure
 from sdr.src.process import processing
 from sdr.src.satdat.visible import track_visible_satellites
+from sdr.src.server.control import CONTROL_PORT, start_control_api
 from sdr.src.server.streams import publish_scan, scan_publisher
 
 logger = logging.getLogger(__name__)
@@ -32,7 +34,13 @@ def parse_args():
 
     parser.add_argument('-t', '--timeout', type=int, default=0,
                         help='The amount of time in seconds the application is allowed to run before it stops automatically. Default is 0 seconds, it means no timeout.')
-    
+
+    parser.add_argument('--api-port', type=int, default=CONTROL_PORT,
+                        help='Port of the control API, which the dashboard uses to change the acquisition parameters while the receiver runs. Default is %d.' % CONTROL_PORT)
+
+    parser.add_argument('--api-host', type=str, default='127.0.0.1',
+                        help='Interface the control API listens on. Defaults to the loopback: the API changes what the receiver does and has no authentication, so reaching it from another host has to be asked for.')
+
     return parser.parse_args()
 
 def _setup_log_level(isVerbose):    
@@ -58,16 +66,24 @@ def main():
         logger.debug("No timeout set. The application will run indefinitely until manually stopped.")
 
 
+    # Seeded from the file just loaded, so a receiver nobody connects a
+    # dashboard to acquires exactly as signus.cfg says.
+    tuning = AcquisitionTuning.from_params(params)
+
+    # Started here, alongside the tracker, for the same reason: both own a
+    # thread that should live exactly as long as the run.
+    start_control_api(tuning, port=args.api_port, host=args.api_host)
+
     # Started here rather than inside the acquisition loop so its thread has
     # the same lifetime as the run, and is stopped even if the loop raises.
     visible = track_visible_satellites(params["GPS-GP-DATA-OUT"])
     try:
-        _run(timeout=args.timeout, params=params, visible=visible)
+        _run(timeout=args.timeout, params=params, visible=visible, tuning=tuning)
     finally:
         visible.stop()
 
 
-def _run(timeout: int, params: dict, visible):
+def _run(timeout: int, params: dict, visible, tuning):
     """Drive the acquisition loop, reporting and publishing every scan."""
     context = zmq.Context()
     socket = scan_publisher(context)
@@ -75,7 +91,7 @@ def _run(timeout: int, params: dict, visible):
     try:
         # closing() so that the generator's teardown (stopping the capture,
         # releasing its sockets) still runs if this loop exits early.
-        with contextlib.closing(processing(timeout=timeout, params=params, visible=visible)) as scans:
+        with contextlib.closing(processing(timeout=timeout, params=params, visible=visible, tuning=tuning)) as scans:
             for scan in scans:
                 for sat in scan["sats"]:
                     logger.info(
