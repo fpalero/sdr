@@ -94,7 +94,6 @@ TUNING_FALLBACK = {
     "FINE-DOPPLER-STEP-HZ": 10.0,
     "PFA": 1e-3,
     "MIN-ELEVATION-DEG": 0.0,
-    "REFRESH-PERIOD-S": 1.0,
 }
 
 iq_frame = reactive.value(None)
@@ -224,7 +223,6 @@ def _adopt(values):
     ui.update_slider("n_noncoh", value=values["N-NONCOH"])
     ui.update_slider("doppler_max", value=values["DOPPLER-MAX-HZ"])
     ui.update_slider("min_elevation", value=values["MIN-ELEVATION-DEG"])
-    ui.update_slider("refresh_period", value=values["REFRESH-PERIOD-S"])
 
 
 # Held rather than displayed: ui.hold() keeps the output out of the page body
@@ -380,15 +378,6 @@ with ui.sidebar(width=330, open="desktop"):
                  "the satellites whose signal travels furthest through the "
                  "atmosphere, and shortens every scan by searching for fewer.")
 
-            with ui.tooltip(placement="right"):
-                ui.input_slider("refresh_period", "Sky refresh [s]",
-                                min=0.25, max=10.0, step=0.25,
-                                value=_values["REFRESH-PERIOD-S"])
-                ("How often the orbits are re-propagated to decide what is "
-                 "overhead. Pure arithmetic with no network access, so this "
-                 "is cheap; a satellite takes minutes to cross the horizon, "
-                 "so a second is already far finer than the sky needs.")
-
 
 
 @reactive.effect
@@ -412,7 +401,6 @@ def _apply_tuning():
             "FINE-DOPPLER-STEP-HZ": float(input.fine_step()),
             "PFA": float(input.pfa()),
             "MIN-ELEVATION-DEG": float(input.min_elevation()),
-            "REFRESH-PERIOD-S": float(input.refresh_period()),
         }
         state = tuning_state()
 

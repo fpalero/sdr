@@ -24,13 +24,11 @@ from sdr.src.satdat.skyfield import (get_current_location_data, get_gnss_above,
 
 logger = logging.getLogger(__name__)
 
-# How long the thread sleeps between looking at the clock. The refresh period
-# itself is tunable while the receiver runs, so the wait cannot simply be
-# that period: shortening it from a minute to a second would otherwise take
-# a minute to come into effect. Waking this often instead costs one timer
-# per quarter second and bounds how long a change takes to apply, which is
-# also why the period cannot be set finer than this.
-WAIT_SLICE_S = 0.25
+# How often the visible set is recomputed, when signus.cfg does not say. A
+# satellite takes minutes to cross the horizon, so this is far finer than the
+# sky needs; it is also pure arithmetic over ~30 orbits with no I/O, so
+# matching the scan rate costs nothing and the set can never lag a scan.
+REFRESH_PERIOD_S = 1.0
 
 
 class VisibleSatellites:
@@ -42,15 +40,18 @@ class VisibleSatellites:
     complete refresh and never a set half-way through being rebuilt.
     """
 
-    def __init__(self, gps_data, lat, lon, alt, tuning):
+    def __init__(self, gps_data, lat, lon, alt, tuning,
+                 period_s=REFRESH_PERIOD_S):
         self._gps_data = gps_data
         self._observer = (lat, lon, alt)
+        self._period_s = period_s
 
-        # The elevation mask and the refresh period are read from here on
-        # every refresh rather than copied once, so the dashboard can change
-        # them while the receiver runs. Pulled, like the acquisition loop
-        # pulls its own parameters: there is one copy of these values and the
-        # thread that owns the sky reads it at the rate that suits the sky.
+        # The elevation mask is read from here on every refresh rather than
+        # copied once, so the dashboard can change it while the receiver
+        # runs. Pulled, like the acquisition loop pulls its own parameters:
+        # there is one copy of it and the thread that owns the sky reads it
+        # at the rate that suits the sky. The period itself is not tunable,
+        # so it stays an ordinary argument.
         self._tuning = tuning
 
         self._lock = threading.Lock()
@@ -71,9 +72,7 @@ class VisibleSatellites:
     def stop(self):
         self._stop.set()
         if self._thread.is_alive():
-            # The thread never waits longer than a slice, so it notices the
-            # stop within one whatever the refresh period is set to.
-            self._thread.join(timeout=WAIT_SLICE_S * 4)
+            self._thread.join(timeout=self._period_s * 2)
 
     def prns(self):
         """The PRNs above the horizon as of the last refresh."""
@@ -85,18 +84,7 @@ class VisibleSatellites:
             return self._visible
 
     def _loop(self):
-        # __init__ has already refreshed once, so the clock starts from now.
-        last = time.monotonic()
-
-        while not self._stop.wait(WAIT_SLICE_S):
-            # Read every slice rather than once: a period shortened from a
-            # minute to a second has to take effect within a second, not
-            # after the minute already being waited out.
-            period_s = self._tuning.snapshot()["REFRESH-PERIOD-S"]
-            if time.monotonic() - last < period_s:
-                continue
-
-            last = time.monotonic()
+        while not self._stop.wait(self._period_s):
             try:
                 self._refresh()
             except Exception:
@@ -127,15 +115,18 @@ class VisibleSatellites:
                         sorted(previous - current))
 
 
-def track_visible_satellites(gps_data_file: str, tuning) -> VisibleSatellites:
+def track_visible_satellites(gps_data_file: str, tuning,
+                             period_s: float = REFRESH_PERIOD_S) -> VisibleSatellites:
     """
     Read the almanac and the observer position, then start tracking.
 
     Parameters:
         gps_data_file: where the Celestrak almanac is cached.
-        tuning: the config.tuning.ReceiverTuning holding the elevation mask
-            and the refresh period. Taken rather than the two values, so
-            that changing them on the dashboard reaches the running tracker.
+        tuning: the config.tuning.ReceiverTuning holding the elevation mask.
+            Taken rather than the value, so that changing the mask on the
+            dashboard reaches the running tracker.
+        period_s: how often the visible set is recomputed. Fixed for the
+            run, from signus.cfg.
 
     Returns:
         visible: a started VisibleSatellites. The caller owns it and must
@@ -146,10 +137,10 @@ def track_visible_satellites(gps_data_file: str, tuning) -> VisibleSatellites:
     gps_data = get_gnss_data(gps_url_almanac=GPS_GP_DATA, file_name=gps_data_file)
     lat, lon, alt = get_current_location_data()
 
-    values = tuning.snapshot()
     logger.info("Observer at lat %.4f, lon %.4f, alt %.0f m: tracking %d GPS "
                 "satellites above %.1f deg, refreshed every %.1f s",
-                lat, lon, alt, len(gps_data), values["MIN-ELEVATION-DEG"],
-                values["REFRESH-PERIOD-S"])
+                lat, lon, alt, len(gps_data),
+                tuning.snapshot()["MIN-ELEVATION-DEG"], period_s)
 
-    return VisibleSatellites(gps_data, lat, lon, alt, tuning).start()
+    return VisibleSatellites(gps_data, lat, lon, alt, tuning,
+                             period_s=period_s).start()

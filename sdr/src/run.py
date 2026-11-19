@@ -78,9 +78,10 @@ def main():
 
     # Started here rather than inside the acquisition loop so its thread has
     # the same lifetime as the run, and is stopped even if the loop raises.
-    # Takes the store, not two values out of it: the elevation mask and the
-    # refresh period are changed on the dashboard like everything else.
-    visible = track_visible_satellites(params["GPS-GP-DATA-OUT"], tuning)
+    # Takes the store as well as the period: the elevation mask can change
+    # while it runs, the refresh rate cannot.
+    visible = track_visible_satellites(params["GPS-GP-DATA-OUT"], tuning,
+                                       period_s=params["REFRESH-PERIOD-S"])
     try:
         _run(timeout=args.timeout, params=params, visible=visible, tuning=tuning)
     finally:

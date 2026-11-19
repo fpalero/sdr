@@ -39,7 +39,6 @@ BOOT = {
     "FINE-DOPPLER-STEP-HZ": 10.0,
     "PFA": 1e-3,
     "MIN-ELEVATION-DEG": 0.0,
-    "REFRESH-PERIOD-S": 1.0,
 }
 
 
@@ -140,12 +139,12 @@ def test_a_snapshot_already_taken_does_not_change_under_an_update(store):
     ({"COH-TIME-S": 0.0}, "COH-TIME-S"),
     ({"N-NONCOH": 0}, "N-NONCOH"),
     ({"N-NONCOH": -1}, "N-NONCOH"),
-    # The sky: 90 degrees is zenith, and the period has a floor because the
-    # tracker only looks at the clock every quarter second.
+    # The sky: 90 degrees is zenith, and the refresh period is fixed for the
+    # run rather than tunable, so asking for it is asking for a parameter
+    # this endpoint does not have.
     ({"MIN-ELEVATION-DEG": 90.0}, "MIN-ELEVATION-DEG"),
     ({"MIN-ELEVATION-DEG": -1.0}, "MIN-ELEVATION-DEG"),
-    ({"REFRESH-PERIOD-S": 0.1}, "REFRESH-PERIOD-S"),
-    ({"REFRESH-PERIOD-S": 600.0}, "REFRESH-PERIOD-S"),
+    ({"REFRESH-PERIOD-S": 2.0}, "unknown"),
 ])
 def test_rejects_and_keeps_the_previous_values(store, changes, expected):
     with pytest.raises(ValueError, match=expected):
@@ -488,7 +487,8 @@ def tracked(store, monkeypatch):
     monkeypatch.setattr(visible_module, "get_gnss_above", fake_get_gnss_above)
 
     tracker = visible_module.VisibleSatellites(gps_data=[], lat=0.0, lon=0.0,
-                                               alt=0.0, tuning=store)
+                                               alt=0.0, tuning=store,
+                                               period_s=0.25)
     try:
         yield tracker, store, masks
     finally:
@@ -511,30 +511,6 @@ def test_the_tracker_reads_the_elevation_mask_on_every_refresh(tracked):
 
     assert masks[-1] == 35.0
     assert tracker.prns() == ()
-
-
-def test_the_tracker_picks_up_a_shortened_refresh_period(tracked):
-    """
-    The reason the thread waits in slices instead of sleeping the period: a
-    period shortened from a minute has to take effect in about a second, not
-    after the minute already being waited out.
-    """
-    tracker, store, masks = tracked
-
-    store.update({"REFRESH-PERIOD-S": 60.0})
-    tracker.start()
-
-    # Nothing should happen on a one-minute period.
-    time.sleep(1.0)
-    assert len(masks) == 1
-
-    store.update({"REFRESH-PERIOD-S": 0.25})
-
-    deadline = time.time() + 5
-    while len(masks) < 3 and time.time() < deadline:
-        time.sleep(0.05)
-
-    assert len(masks) >= 3, "the shortened period never took effect"
 
 
 def test_an_unreachable_receiver_is_reported_not_raised_raw():

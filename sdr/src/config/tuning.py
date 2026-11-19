@@ -2,12 +2,13 @@
 The receiver parameters the dashboard can change while it runs.
 
 signus.cfg is read once, at startup, which makes every setting a decision
-taken before the first sample arrived. These eight are the ones worth
+taken before the first sample arrived. These seven are the ones worth
 revisiting with the sky on screen: how long the receiver integrates, how
 wide and how finely it searches in Doppler, how strict detection is, and
 which satellites it bothers to look for. Whether anything is found at all
 depends on them, and the only way to tell a badly-sized search from an empty
-sky is to change one and look again.
+sky is to change one and look again. Settings that change none of that stay
+in the file.
 
 So they live here rather than frozen into the params dict, behind the same
 bargain VisibleSatellites already made with its own thread: a writer (the
@@ -145,14 +146,18 @@ TUNABLE = {
     # How sure it has to be before it calls something a satellite.
     "PFA": _Bounds("ACQ_GPS_PFA", 0.0, 1.0, high_inclusive=False),
 
-    # Which satellites it looks for, and how often it reconsiders. Read by
-    # the tracker thread rather than the acquisition loop; 90 degrees is
-    # zenith, so a mask may approach it but never reach it.
+    # Which satellites it looks for. Read by the tracker thread rather than
+    # the acquisition loop; 90 degrees is zenith, so a mask may approach it
+    # but never reach it.
+    #
+    # How often the tracker reconsiders is not here: SKY_REFRESH_PERIOD_S is
+    # read from signus.cfg and fixed for the run. It changes how current the
+    # sky is, not which satellites are searched or how, so there is nothing
+    # to see by moving it, and leaving it out keeps the tracker's timer a
+    # constant rather than something that can change under a running wait.
     "MIN-ELEVATION-DEG": _Bounds("SKY_MIN_ELEVATION_DEG", 0.0, 90.0,
                                  units="deg", low_inclusive=True,
                                  high_inclusive=False),
-    "REFRESH-PERIOD-S": _Bounds("SKY_REFRESH_PERIOD_S", 0.25, 60.0,
-                                units="s", low_inclusive=True),
 }
 
 
