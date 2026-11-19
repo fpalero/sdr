@@ -97,8 +97,6 @@ TUNING_FALLBACK = {
     "REFRESH-PERIOD-S": 1.0,
 }
 
-ui.page_opts(title="SDR — GPS L1 acquisition", fillable=False)
-
 iq_frame = reactive.value(None)
 scan = reactive.value(None)
 read_error = reactive.value(None)
@@ -193,6 +191,91 @@ tuning_error = reactive.value(_tuning_initial_error)
 # reactive value there would re-trigger that effect endlessly.
 _last_attempt = [None]
 
+# When the dashboard last tried to reach a receiver it has never reached.
+# Slower than the apply poll: every attempt is a blocking call, and one that
+# is refused costs nothing but one to a host that is simply not there waits
+# out the timeout on the session's own event loop.
+RECONNECT_PERIOD_S = 2.0
+_last_fetch = [0.0]
+
+
+def _adopt(values):
+    """
+    Move the controls on to the values the receiver reports.
+
+    Called when contact is made for the first time. The choices are rebuilt
+    as well as the selection, because a receiver running an edited
+    signus.cfg may be using a value that is not among the ones offered, and
+    a selection that matches no option would leave the control blank.
+    """
+    ui.update_select("coh_time",
+                     choices=_ms_choices(COH_TIME_CHOICES_S, values["COH-TIME-S"]),
+                     selected="%g" % values["COH-TIME-S"])
+    ui.update_select("doppler_step",
+                     choices=_choices(DOPPLER_STEP_CHOICES_HZ, values["DOPPLER-STEP-HZ"]),
+                     selected="%g" % values["DOPPLER-STEP-HZ"])
+    ui.update_select("fine_step",
+                     choices=_choices(FINE_STEP_CHOICES_HZ, values["FINE-DOPPLER-STEP-HZ"]),
+                     selected="%g" % values["FINE-DOPPLER-STEP-HZ"])
+    ui.update_select("pfa",
+                     choices=_choices(PFA_CHOICES, values["PFA"]),
+                     selected="%g" % values["PFA"])
+
+    ui.update_slider("n_noncoh", value=values["N-NONCOH"])
+    ui.update_slider("doppler_max", value=values["DOPPLER-MAX-HZ"])
+    ui.update_slider("min_elevation", value=values["MIN-ELEVATION-DEG"])
+    ui.update_slider("refresh_period", value=values["REFRESH-PERIOD-S"])
+
+
+# Held rather than displayed: ui.hold() keeps the output out of the page body
+# so it can be put in the header instead, beside the title, while the
+# renderer stays an ordinary reactive one. Built from tags rather than
+# markdown because markdown would wrap it in a paragraph, whose margins
+# push the header out of line with its own title.
+with ui.hold() as _status_bar:
+
+    @render.ui
+    def tuning_status():
+        if tuning_error() is not None:
+            return ui.tags.span(ui.tags.strong("Not applied"),
+                                " — %s" % tuning_error(),
+                                class_="text-danger")
+
+        state = tuning_state()
+        bins = state.get("doppler_bins")
+        if bins is None:
+            return ui.tags.span("Receiver not reached yet.")
+
+        return ui.tags.span(
+            "In force: ",
+            ui.tags.strong("%.0f ms dwell" % (state["dwell_s"] * 1e3)), ", ",
+            ui.tags.strong("%d Doppler bins" % bins), ", P_fa ",
+            ui.tags.strong("%g" % state["values"]["PFA"]),
+            " over the search space.")
+
+
+# The dwell, the bin count and the false-alarm rate describe the scan every
+# plot below is showing, so they sit in the header with the title rather than
+# in the sidebar with the controls that produce them. None of the three is
+# any one control's value --- two are products of a pair, and the false-alarm
+# rate is spread over the whole search space --- and they state what the
+# receiver has in force, which is not the same as where the controls have
+# been left: a refused value leaves the two disagreeing, and this says which
+# one is real.
+#
+# window_title as well as title, because the title is now a tag and the
+# browser tab needs the plain string.
+ui.page_opts(
+    title=ui.tags.div(
+        "SDR — GPS L1 acquisition",
+        ui.tags.div(_status_bar,
+                    class_="ms-auto fs-6 fw-normal text-body-secondary"),
+        class_="d-flex align-items-baseline flex-wrap column-gap-3 w-100",
+    ),
+    window_title="SDR — GPS L1 acquisition",
+    fillable=False,
+)
+
 
 def _choices(offered, current):
     """The offered values plus whatever the receiver is actually using."""
@@ -213,115 +296,99 @@ def _ms_choices(offered, current):
 with ui.sidebar(width=330, open="desktop"):
     _values = _tuning_initial["values"]
 
-    ui.markdown("#### Integration")
+    # Collapsible, and all open to begin with: the eight controls do not fit
+    # a laptop sidebar at once, and which of the four groups matters depends
+    # on what is being chased -- integration for a weak signal, the search
+    # for one at an unexpected Doppler.
+    with ui.accordion(id="tuning_sections", open=True, multiple=True):
 
-    # Every control carries a tooltip rather than a longer label: what each
-    # of these does to a scan takes a sentence to say, and a sentence per
-    # control would leave no room for the controls.
-    with ui.tooltip(placement="right"):
-        ui.input_select("coh_time", "Coherent integration",
-                        choices=_ms_choices(COH_TIME_CHOICES_S,
-                                            _values["COH-TIME-S"]),
-                        selected="%g" % _values["COH-TIME-S"])
-        ("How long the signal is added up with its phase kept. This is where "
-         "the processing gain comes from — doubling it buys about 3 dB — but "
-         "the navigation data can flip the carrier's sign every 20 ms, so "
-         "beyond 10 ms an integration starts cancelling itself. Must be a "
-         "whole number of 1 ms code periods.")
+        with ui.accordion_panel("Integration"):
+            # Every control carries a tooltip rather than a longer label:
+            # what each of these does to a scan takes a sentence to say, and
+            # a sentence per control would leave no room for the controls.
+            with ui.tooltip(placement="right"):
+                ui.input_select("coh_time", "Coherent integration",
+                                choices=_ms_choices(COH_TIME_CHOICES_S,
+                                                    _values["COH-TIME-S"]),
+                                selected="%g" % _values["COH-TIME-S"])
+                ("How long the signal is added up with its phase kept. This "
+                 "is where the processing gain comes from — doubling it buys "
+                 "about 3 dB — but the navigation data can flip the carrier's "
+                 "sign every 20 ms, so beyond 10 ms an integration starts "
+                 "cancelling itself. Must be a whole number of 1 ms code "
+                 "periods.")
 
-    with ui.tooltip(placement="right"):
-        ui.input_slider("n_noncoh", "Non-coherent sums", min=1, max=100, step=1,
-                        value=_values["N-NONCOH"])
-        ("How many coherent blocks have their magnitudes added. Survives the "
-         "unknown data bits, so it extends the dwell past the 10 ms limit, "
-         "but only buys about 5·log₁₀(N) because the noise is squared along "
-         "with the signal. Dwell cannot exceed one captured block.")
+            with ui.tooltip(placement="right"):
+                ui.input_slider("n_noncoh", "Non-coherent sums",
+                                min=1, max=100, step=1,
+                                value=_values["N-NONCOH"])
+                ("How many coherent blocks have their magnitudes added. "
+                 "Survives the unknown data bits, so it extends the dwell "
+                 "past the 10 ms limit, but only buys about 5·log₁₀(N) "
+                 "because the noise is squared along with the signal. Dwell "
+                 "cannot exceed one captured block.")
 
-    ui.markdown("#### Doppler search")
+        with ui.accordion_panel("Doppler search"):
+            with ui.tooltip(placement="right"):
+                ui.input_slider("doppler_max", "Search range ± [Hz]",
+                                min=1000, max=25000, step=500,
+                                value=_values["DOPPLER-MAX-HZ"])
+                ("How far either side of L1 the receiver looks. Real Doppler "
+                 "reaches about ±5 kHz; the dongle's crystal adds roughly "
+                 "1.6 kHz per ppm of drift on top. Narrowing it costs nothing "
+                 "if the true offset is inside, and lowers the detection "
+                 "threshold slightly.")
 
-    with ui.tooltip(placement="right"):
-        ui.input_slider("doppler_max", "Search range ± [Hz]",
-                        min=1000, max=25000, step=500,
-                        value=_values["DOPPLER-MAX-HZ"])
-        ("How far either side of L1 the receiver looks. Real Doppler reaches "
-         "about ±5 kHz; the dongle's crystal adds roughly 1.6 kHz per ppm of "
-         "drift on top. Narrowing it costs nothing if the true offset is "
-         "inside, and lowers the detection threshold slightly.")
+            with ui.tooltip(placement="right"):
+                ui.input_select("doppler_step", "Bin size [Hz]",
+                                choices=_choices(DOPPLER_STEP_CHOICES_HZ,
+                                                 _values["DOPPLER-STEP-HZ"]),
+                                selected="%g" % _values["DOPPLER-STEP-HZ"])
+                ("How finely the search range is divided. A bin much wider "
+                 "than 1/(2·coherent time) loses the peak between bins; a "
+                 "finer one costs one more correlation per satellite per "
+                 "block. Cannot be wider than the search range itself.")
 
-    with ui.tooltip(placement="right"):
-        ui.input_select("doppler_step", "Bin size [Hz]",
-                        choices=_choices(DOPPLER_STEP_CHOICES_HZ,
-                                         _values["DOPPLER-STEP-HZ"]),
-                        selected="%g" % _values["DOPPLER-STEP-HZ"])
-        ("How finely the search range is divided. A bin much wider than "
-         "1/(2·coherent time) loses the peak between bins; a finer one costs "
-         "one more correlation per satellite per block. Cannot be wider than "
-         "the search range itself.")
+            with ui.tooltip(placement="right"):
+                ui.input_select("fine_step", "Fine bin size [Hz]",
+                                choices=_choices(FINE_STEP_CHOICES_HZ,
+                                                 _values["FINE-DOPPLER-STEP-HZ"]),
+                                selected="%g" % _values["FINE-DOPPLER-STEP-HZ"])
+                ("Resolution of the second pass, run only where something was "
+                 "found: one coarse bin either side of the peak, at this "
+                 "step. Sets how precisely the reported Doppler is known. "
+                 "Cannot be coarser than the bin it refines.")
 
-    with ui.tooltip(placement="right"):
-        ui.input_select("fine_step", "Fine bin size [Hz]",
-                        choices=_choices(FINE_STEP_CHOICES_HZ,
-                                         _values["FINE-DOPPLER-STEP-HZ"]),
-                        selected="%g" % _values["FINE-DOPPLER-STEP-HZ"])
-        ("Resolution of the second pass, run only where something was found: "
-         "one coarse bin either side of the peak, at this step. Sets how "
-         "precisely the reported Doppler is known. Cannot be coarser than "
-         "the bin it refines.")
+        with ui.accordion_panel("Detection"):
+            with ui.tooltip(placement="right"):
+                ui.input_select("pfa", "False alarm probability",
+                                choices=_choices(PFA_CHOICES, _values["PFA"]),
+                                selected="%g" % _values["PFA"])
+                ("The chance a scan calls noise a satellite. Spread over the "
+                 "whole search space, so widening the search raises the "
+                 "threshold each bin must clear. Loosen it to find weak "
+                 "signals at the cost of spurious detections; tighten it for "
+                 "certainty.")
 
-    ui.markdown("#### Detection")
+        with ui.accordion_panel("Sky"):
+            with ui.tooltip(placement="right"):
+                ui.input_slider("min_elevation", "Elevation mask [°]",
+                                min=0, max=45, step=1,
+                                value=_values["MIN-ELEVATION-DEG"])
+                ("How high a satellite must be before the receiver looks for "
+                 "it. 0° is the whole sky above the horizon. Raising it drops "
+                 "the satellites whose signal travels furthest through the "
+                 "atmosphere, and shortens every scan by searching for fewer.")
 
-    with ui.tooltip(placement="right"):
-        ui.input_select("pfa", "False alarm probability",
-                        choices=_choices(PFA_CHOICES, _values["PFA"]),
-                        selected="%g" % _values["PFA"])
-        ("The chance a scan calls noise a satellite. Spread over the whole "
-         "search space, so widening the search raises the threshold each bin "
-         "must clear. Loosen it to find weak signals at the cost of spurious "
-         "detections; tighten it for certainty.")
+            with ui.tooltip(placement="right"):
+                ui.input_slider("refresh_period", "Sky refresh [s]",
+                                min=0.25, max=10.0, step=0.25,
+                                value=_values["REFRESH-PERIOD-S"])
+                ("How often the orbits are re-propagated to decide what is "
+                 "overhead. Pure arithmetic with no network access, so this "
+                 "is cheap; a satellite takes minutes to cross the horizon, "
+                 "so a second is already far finer than the sky needs.")
 
-    ui.markdown("#### Sky")
-
-    with ui.tooltip(placement="right"):
-        ui.input_slider("min_elevation", "Elevation mask [°]",
-                        min=0, max=45, step=1,
-                        value=_values["MIN-ELEVATION-DEG"])
-        ("How high a satellite must be before the receiver looks for it. 0° "
-         "is the whole sky above the horizon. Raising it drops the satellites "
-         "whose signal travels furthest through the atmosphere, and shortens "
-         "every scan by searching for fewer.")
-
-    with ui.tooltip(placement="right"):
-        ui.input_slider("refresh_period", "Sky refresh [s]",
-                        min=0.25, max=10.0, step=0.25,
-                        value=_values["REFRESH-PERIOD-S"])
-        ("How often the orbits are re-propagated to decide what is overhead. "
-         "Pure arithmetic with no network access, so this is cheap; a "
-         "satellite takes minutes to cross the horizon, so a second is "
-         "already far finer than the sky needs.")
-
-
-# What the controls in the sidebar add up to, across the top of the page
-# rather than under them. None of these three is any one control's value:
-# the dwell and the bin count are each the product of two, and the
-# false-alarm rate is spread over the whole search space, so widening the
-# search tightens the threshold every bin has to clear. They describe the
-# scan the plots below are showing, which is where the eye is, and they also
-# state what the receiver actually has in force rather than where the
-# controls have been left.
-@render.ui
-def tuning_status():
-    if tuning_error() is not None:
-        return ui.markdown("**Not applied** — %s" % tuning_error())
-
-    state = tuning_state()
-    bins = state.get("doppler_bins")
-    if bins is None:
-        return ui.markdown("Receiver not reached yet.")
-
-    return ui.markdown(
-        "In force: **%.0f ms dwell**, **%d Doppler bins**, P_fa **%g** "
-        "over the search space."
-        % (state["dwell_s"] * 1e3, bins, state["values"]["PFA"]))
 
 
 @reactive.effect
@@ -348,6 +415,37 @@ def _apply_tuning():
             "REFRESH-PERIOD-S": float(input.refresh_period()),
         }
         state = tuning_state()
+
+    # Never reached the receiver, so the controls were built from
+    # TUNING_FALLBACK and there is nothing real to compare them against: the
+    # page was opened before the receiver was up, or against one too old to
+    # serve this endpoint. Keep trying, more slowly than the poll itself,
+    # and take the receiver's values as the truth the moment it answers --
+    # pushing the placeholders at it instead would be the dashboard
+    # overwriting a running receiver with values nobody chose.
+    if state.get("doppler_bins") is None:
+        if time.monotonic() - _last_fetch[0] < RECONNECT_PERIOD_S:
+            return
+        _last_fetch[0] = time.monotonic()
+
+        try:
+            state = tuning.fetch()
+        except tuning.TuningError as e:
+            # Left on screen rather than cleared: until the receiver answers,
+            # this is the only thing the header has to say, and the reason is
+            # what makes it actionable.
+            tuning_error.set(str(e))
+            return
+
+        tuning_state.set(state)
+        tuning_error.set(None)
+        _adopt(state["values"])
+
+        # The controls still hold the placeholders for one more round trip,
+        # so record those as attempted: without it the next tick would see
+        # them differ from what was just fetched and send them straight back.
+        _last_attempt[0] = dict(requested)
+        return
 
     # Nothing has moved since the last attempt. Checked before the difference
     # below, because a request the receiver refused leaves the controls
