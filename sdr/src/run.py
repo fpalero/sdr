@@ -6,9 +6,9 @@ import logging
 import zmq
 
 from sdr.src.config.config import load_config
-from sdr.src.config.tuning import AcquisitionTuning
+from sdr.src.config.tuning import ReceiverTuning
 from sdr.src.logs.logger import auto_decorate_my_code_only, configure
-from sdr.src.process import processing
+from sdr.src.process import capture_block_samples, processing
 from sdr.src.satdat.visible import track_visible_satellites
 from sdr.src.server.control import CONTROL_PORT, start_control_api
 from sdr.src.server.streams import publish_scan, scan_publisher
@@ -36,7 +36,7 @@ def parse_args():
                         help='The amount of time in seconds the application is allowed to run before it stops automatically. Default is 0 seconds, it means no timeout.')
 
     parser.add_argument('--api-port', type=int, default=CONTROL_PORT,
-                        help='Port of the control API, which the dashboard uses to change the acquisition parameters while the receiver runs. Default is %d.' % CONTROL_PORT)
+                        help='Port of the control API, which the dashboard uses to change the acquisition and visibility parameters while the receiver runs. Default is %d.' % CONTROL_PORT)
 
     parser.add_argument('--api-host', type=str, default='127.0.0.1',
                         help='Interface the control API listens on. Defaults to the loopback: the API changes what the receiver does and has no authentication, so reaching it from another host has to be asked for.')
@@ -67,8 +67,10 @@ def main():
 
 
     # Seeded from the file just loaded, so a receiver nobody connects a
-    # dashboard to acquires exactly as signus.cfg says.
-    tuning = AcquisitionTuning.from_params(params)
+    # dashboard to acquires exactly as signus.cfg says. Sized against a
+    # captured block, which is what bounds how long a scan can integrate.
+    tuning = ReceiverTuning.from_params(
+        params, block_samples=capture_block_samples(params))
 
     # Started here, alongside the tracker, for the same reason: both own a
     # thread that should live exactly as long as the run.
@@ -76,7 +78,9 @@ def main():
 
     # Started here rather than inside the acquisition loop so its thread has
     # the same lifetime as the run, and is stopped even if the loop raises.
-    visible = track_visible_satellites(params["GPS-GP-DATA-OUT"])
+    # Takes the store, not two values out of it: the elevation mask and the
+    # refresh period are changed on the dashboard like everything else.
+    visible = track_visible_satellites(params["GPS-GP-DATA-OUT"], tuning)
     try:
         _run(timeout=args.timeout, params=params, visible=visible, tuning=tuning)
     finally:

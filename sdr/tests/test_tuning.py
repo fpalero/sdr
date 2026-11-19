@@ -21,30 +21,73 @@ _REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(_REPO))
 sys.path.insert(0, str(_REPO / "sdr_ui"))
 
-from sdr.src.config.tuning import (MAX_DOPPLER_BINS, AcquisitionTuning,
-                                   doppler_bins)
+from sdr.src.config.tuning import (MAX_DOPPLER_BINS, ReceiverTuning,
+                                   coherent_samples, doppler_bins, dwell_s)
 from sdr.src.server.control import start_control_api
 
+FS_HZ = 2.048e6
+
+# One published capture block: 0.25 s at 2.048 MSps, which is the ceiling on
+# how long a single scan can integrate.
+BLOCK_SAMPLES = int(FS_HZ * 0.25)
+
 BOOT = {
+    "COH-TIME-S": 0.001,
+    "N-NONCOH": 10,
     "DOPPLER-MAX-HZ": 9000.0,
     "DOPPLER-STEP-HZ": 125.0,
     "FINE-DOPPLER-STEP-HZ": 10.0,
     "PFA": 1e-3,
+    "MIN-ELEVATION-DEG": 0.0,
+    "REFRESH-PERIOD-S": 1.0,
 }
 
 
 @pytest.fixture
 def store():
-    return AcquisitionTuning(dict(BOOT))
+    return ReceiverTuning(dict(BOOT), fs_hz=FS_HZ, block_samples=BLOCK_SAMPLES)
 
 
 # ---------------------------------------------------------------- the store
 
 def test_starts_from_the_configuration_file():
     """A receiver with no dashboard attached acquires as signus.cfg says."""
-    params = dict(BOOT, **{"RAW-FS-HZ": 2.048e6, "N-NONCOH": 10})
+    params = dict(BOOT, **{"RAW-FS-HZ": FS_HZ})
 
-    assert dict(AcquisitionTuning.from_params(params).snapshot()) == BOOT
+    store = ReceiverTuning.from_params(params, block_samples=BLOCK_SAMPLES)
+
+    assert dict(store.snapshot()) == BOOT
+
+
+def test_the_real_configuration_file_is_a_valid_starting_point():
+    """
+    signus.cfg has to satisfy every rule the API enforces. If it does not,
+    the receiver cannot start at all, so this is checked against the file
+    that ships rather than against a dict written to pass.
+    """
+    from sdr.src.config.config import load_config
+    from sdr.src.process import capture_block_samples
+
+    params = load_config(str(_REPO / "sdr" / "sources" / "config" / "signus.cfg"))
+    store = ReceiverTuning.from_params(
+        params, block_samples=capture_block_samples(params))
+
+    assert store.snapshot()["COH-TIME-S"] > 0
+
+
+def test_counts_stay_integers():
+    """
+    N-NONCOH indexes a range() of sample blocks. A float there is a
+    TypeError on the first scan, so JSON's 10.0 has to come back as 10.
+    """
+    store = ReceiverTuning(dict(BOOT, **{"N-NONCOH": 10.0}),
+                           fs_hz=FS_HZ, block_samples=BLOCK_SAMPLES)
+
+    assert isinstance(store.snapshot()["N-NONCOH"], int)
+    assert isinstance(store.update({"N-NONCOH": 4.0})["N-NONCOH"], int)
+
+    with pytest.raises(ValueError, match="whole number"):
+        store.update({"N-NONCOH": 4.5})
 
 
 def test_applies_a_partial_change(store):
@@ -87,9 +130,22 @@ def test_a_snapshot_already_taken_does_not_change_under_an_update(store):
     ({"DOPPLER-MAX-HZ": 1e9}, "DOPPLER-MAX-HZ"),
     ({"DOPPLER-STEP-HZ": 0.0}, "DOPPLER-STEP-HZ"),
     ({"PFA": "banana"}, "PFA"),
-    ({"COH-TIME-S": 0.004}, "unknown"),
+    ({"RAW-FS-HZ": 4.096e6}, "unknown"),
     ({"DOPPLER-STEP-HZ": 20000.0}, "wider than the search"),
     ({"FINE-DOPPLER-STEP-HZ": 500.0}, "coarser than the bin"),
+    # Integration: not a whole code period, longer than half a data bit,
+    # and zero.
+    ({"COH-TIME-S": 0.0015}, "code period"),
+    ({"COH-TIME-S": 0.020}, "COH-TIME-S"),
+    ({"COH-TIME-S": 0.0}, "COH-TIME-S"),
+    ({"N-NONCOH": 0}, "N-NONCOH"),
+    ({"N-NONCOH": -1}, "N-NONCOH"),
+    # The sky: 90 degrees is zenith, and the period has a floor because the
+    # tracker only looks at the clock every quarter second.
+    ({"MIN-ELEVATION-DEG": 90.0}, "MIN-ELEVATION-DEG"),
+    ({"MIN-ELEVATION-DEG": -1.0}, "MIN-ELEVATION-DEG"),
+    ({"REFRESH-PERIOD-S": 0.1}, "REFRESH-PERIOD-S"),
+    ({"REFRESH-PERIOD-S": 600.0}, "REFRESH-PERIOD-S"),
 ])
 def test_rejects_and_keeps_the_previous_values(store, changes, expected):
     with pytest.raises(ValueError, match=expected):
@@ -111,6 +167,50 @@ def test_rejects_a_search_space_too_large_to_scan(store):
         store.update({"DOPPLER-STEP-HZ": 1.0, "FINE-DOPPLER-STEP-HZ": 1.0})
 
     assert doppler_bins(store.snapshot()) <= MAX_DOPPLER_BINS
+
+
+def test_the_whole_sky_above_the_horizon_is_a_valid_mask(store):
+    """
+    Zero degrees is the default and a meaningful setting, unlike a zero
+    integration time, so the elevation mask alone has an inclusive floor.
+    """
+    assert store.update({"MIN-ELEVATION-DEG": 0.0})["MIN-ELEVATION-DEG"] == 0.0
+
+
+def test_rejects_a_dwell_longer_than_a_captured_block(store):
+    """
+    The failure this guard exists for: a scan integrates over one published
+    block, so a dwell that does not fit makes every scan find the block
+    short and skip. The receiver would go quiet while still looking as
+    though it were running, which is the worst way for this to fail.
+    """
+    # 10 ms coherent x 100 blocks is 1 s of signal; a block holds 0.25 s.
+    with pytest.raises(ValueError, match="more than the .* a captured block"):
+        store.update({"COH-TIME-S": 0.010, "N-NONCOH": 100})
+
+    assert dict(store.snapshot()) == BOOT
+
+    # The message says what would fit, and that bound is honoured.
+    longest = BLOCK_SAMPLES // coherent_samples({"COH-TIME-S": 0.010}, FS_HZ)
+    applied = store.update({"COH-TIME-S": 0.010, "N-NONCOH": longest})
+    assert dwell_s(applied) == pytest.approx(0.25)
+
+
+def test_the_dwell_cap_depends_on_both_halves_of_it(store):
+    """
+    Neither value is wrong on its own: 10 ms is a legal integration time and
+    100 is a legal count. Only together do they exceed the block, which is
+    why the rule is checked on the merged set and not on the request.
+    """
+    store.update({"N-NONCOH": 100})
+    assert store.snapshot()["N-NONCOH"] == 100
+
+    # Now the integration time alone, unchanged from legal, breaks it.
+    with pytest.raises(ValueError, match="captured block"):
+        store.update({"COH-TIME-S": 0.010})
+
+    assert store.snapshot()["N-NONCOH"] == 100
+    assert store.snapshot()["COH-TIME-S"] == BOOT["COH-TIME-S"]
 
 
 def test_concurrent_updates_all_land_and_none_corrupt(store):
@@ -175,7 +275,7 @@ def _served():
     """
     from ui.services import tuning as client
 
-    store = AcquisitionTuning(dict(BOOT))
+    store = ReceiverTuning(dict(BOOT), fs_hz=FS_HZ, block_samples=BLOCK_SAMPLES)
     port = _free_port()
     server = start_control_api(store, port=port, host="127.0.0.1")
 
@@ -238,13 +338,14 @@ def test_post_of_a_bad_value_is_refused_with_the_reason(api):
 
 def test_post_of_an_unknown_parameter_is_refused(api):
     """
-    Coherent integration time is not tunable in this pass; asking for it has
-    to fail loudly rather than appear to work and change nothing.
+    The sampling rate is fixed for a run -- the capture stage is already
+    running at it -- so asking for it over this endpoint has to fail loudly
+    rather than appear to work and change nothing.
     """
     client, store = api
 
     with pytest.raises(client.TuningError, match="unknown parameter"):
-        client.update({"COH-TIME-S": 0.004})
+        client.update({"RAW-FS-HZ": 4.096e6})
 
     assert dict(store.snapshot()) == BOOT
 
@@ -266,29 +367,27 @@ def test_a_posted_change_reaches_the_correlator(api):
 
     client, store = api
 
-    fs_hz = 2.048e6
     fixed = {
-        "COH-TIME-S": 0.001,
-        "N-NONCOH": 1,
         "CODE-CHIPS": 1023,
         "CHIP-RATE-HZ": 1.023e6,
-        "REPLICA-RATE-HZ": fs_hz,
-        "RAW-FS-HZ": fs_hz,
+        "REPLICA-RATE-HZ": FS_HZ,
+        "RAW-FS-HZ": FS_HZ,
         "FIF-HZ": 0.0,
     }
 
-    n_samples = int(round(fixed["COH-TIME-S"] * fs_hz))
-    local_code = get_local_code(compute_gps_ca_code(1), n_samples, fs_hz,
+    n_samples = coherent_samples(BOOT, FS_HZ)
+    local_code = get_local_code(compute_gps_ca_code(1), n_samples, FS_HZ,
                                fixed["CHIP-RATE-HZ"])
 
     rng = np.random.default_rng(0)
-    samples = (rng.standard_normal(n_samples)
-               + 1j * rng.standard_normal(n_samples)).astype(np.complex64)
+    samples = (rng.standard_normal(BOOT["N-NONCOH"] * n_samples)
+               + 1j * rng.standard_normal(BOOT["N-NONCOH"] * n_samples)
+               ).astype(np.complex64)
 
     def acquire():
         # Exactly what process.processing() does once per scan.
         scan_params = {**fixed, **store.snapshot()}
-        return acquire_prn(samples, local_code, scan_params, fs_hz,
+        return acquire_prn(samples, local_code, scan_params, FS_HZ,
                            scan_params["FIF-HZ"])
 
     before = acquire()
@@ -305,6 +404,137 @@ def test_a_posted_change_reaches_the_correlator(api):
     # so each one clears a lower threshold. This is the coupling the sidebar
     # reports, measured rather than asserted from the formula.
     assert after["THRESHOLD"] < before["THRESHOLD"]
+
+
+def test_a_posted_integration_time_resizes_the_blocks_and_the_replica(api):
+    """
+    The part of this that needed the acquisition loop restructured: the
+    coherent integration time decides how many samples a correlation spans,
+    which was computed once before the loop and is now derived per scan. A
+    replica built for the old length is the wrong length for the new one, so
+    the proof is that both move together and the correlation still runs.
+    """
+    import numpy as np
+
+    from sdr.src.acq.acq import acquire_prn
+    from sdr.src.codes.gps_code import compute_gps_ca_code, get_local_code
+
+    client, store = api
+
+    fixed = {
+        "CODE-CHIPS": 1023,
+        "CHIP-RATE-HZ": 1.023e6,
+        "REPLICA-RATE-HZ": FS_HZ,
+        "RAW-FS-HZ": FS_HZ,
+        "FIF-HZ": 0.0,
+    }
+
+    rng = np.random.default_rng(0)
+    code = compute_gps_ca_code(1)
+
+    def acquire():
+        # The geometry process.processing() now derives once per scan.
+        scan_params = {**fixed, **store.snapshot()}
+        n_samples = coherent_samples(scan_params, FS_HZ)
+        n_needed = scan_params["N-NONCOH"] * n_samples
+
+        samples = (rng.standard_normal(n_needed)
+                   + 1j * rng.standard_normal(n_needed)).astype(np.complex64)
+        local_code = get_local_code(code, n_samples, FS_HZ,
+                                    fixed["CHIP-RATE-HZ"])
+
+        acq = acquire_prn(samples, local_code, scan_params, FS_HZ,
+                          scan_params["FIF-HZ"])
+
+        return n_samples, n_needed, acq
+
+    # 1 ms at 2.048 MSps is 2048 samples; 10 blocks of it is 20480.
+    n_samples, n_needed, acq = acquire()
+    assert (n_samples, n_needed) == (2048, 20480)
+    # One code delay per sample of a coherent integration.
+    assert acq["SEARCH-SPACE"].shape[1] == 2048
+
+    client.update({"COH-TIME-S": 0.004, "N-NONCOH": 5})
+
+    n_samples, n_needed, acq = acquire()
+    assert (n_samples, n_needed) == (8192, 40960)
+    assert acq["SEARCH-SPACE"].shape[1] == 8192
+
+    # Four code periods of coherent integration, five of them summed: 20 ms
+    # of dwell where there were 10.
+    assert store.state()["dwell_s"] == pytest.approx(0.020)
+
+
+# ------------------------------------------------- the satellite tracker
+
+@pytest.fixture
+def tracked(store, monkeypatch):
+    """
+    A VisibleSatellites over a stubbed sky.
+
+    get_gnss_above is replaced rather than fed real TLEs: what is under test
+    is that the tracker reads its parameters from the store on every
+    refresh, and the orbital propagation is beside the point.
+    """
+    from sdr.src.satdat import visible as visible_module
+
+    masks = []
+
+    def fake_get_gnss_above(gps_data, lat, lon, alt, min_elevation=0.0):
+        masks.append(min_elevation)
+        # One satellite, visible only when the mask is below 30 degrees.
+        return [{"prn": 1, "az_deg": 0.0, "el_deg": 30.0}] if min_elevation < 30 else []
+
+    monkeypatch.setattr(visible_module, "get_gnss_above", fake_get_gnss_above)
+
+    tracker = visible_module.VisibleSatellites(gps_data=[], lat=0.0, lon=0.0,
+                                               alt=0.0, tuning=store)
+    try:
+        yield tracker, store, masks
+    finally:
+        tracker.stop()
+
+
+def test_the_tracker_reads_the_elevation_mask_on_every_refresh(tracked):
+    """
+    Raising the mask has to change which satellites the next refresh keeps,
+    without the tracker being restarted.
+    """
+    tracker, store, masks = tracked
+
+    # Construction refreshes once, with the boot mask.
+    assert masks == [0.0]
+    assert tracker.prns() == (1,)
+
+    store.update({"MIN-ELEVATION-DEG": 35.0})
+    tracker._refresh()
+
+    assert masks[-1] == 35.0
+    assert tracker.prns() == ()
+
+
+def test_the_tracker_picks_up_a_shortened_refresh_period(tracked):
+    """
+    The reason the thread waits in slices instead of sleeping the period: a
+    period shortened from a minute has to take effect in about a second, not
+    after the minute already being waited out.
+    """
+    tracker, store, masks = tracked
+
+    store.update({"REFRESH-PERIOD-S": 60.0})
+    tracker.start()
+
+    # Nothing should happen on a one-minute period.
+    time.sleep(1.0)
+    assert len(masks) == 1
+
+    store.update({"REFRESH-PERIOD-S": 0.25})
+
+    deadline = time.time() + 5
+    while len(masks) < 3 and time.time() < deadline:
+        time.sleep(0.05)
+
+    assert len(masks) >= 3, "the shortened period never took effect"
 
 
 def test_an_unreachable_receiver_is_reported_not_raised_raw():

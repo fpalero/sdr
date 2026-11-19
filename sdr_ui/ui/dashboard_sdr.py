@@ -52,13 +52,13 @@ SAT_TABLE_HEIGHT = "100%"
 # default 100 dpi, so the margins tuned below still land where intended.
 PLOT_HEIGHT_PX = 320
 
-# What the sidebar offers for each acquisition parameter. Not the receiver's
-# limits, which it reports itself and enforces either way: these are the
-# settings worth trying. The Doppler bin sizes bracket the 125 Hz the
-# receiver ships with, by halves either way; the fine steps go down to 1 Hz,
-# past the point where the estimate is noise-limited rather than grid-
-# limited; the false-alarm rates span the range over which a scan goes from
-# reporting constant spurious detections to missing weak satellites.
+# What the sidebar offers for each parameter. Not the receiver's limits,
+# which it reports itself and enforces either way: these are the settings
+# worth trying. The Doppler bin sizes bracket the 125 Hz the receiver ships
+# with, by halves either way; the fine steps go down to 1 Hz, past the point
+# where the estimate is noise-limited rather than grid-limited; the
+# false-alarm rates span the range over which a scan goes from reporting
+# constant spurious detections to missing weak satellites.
 #
 # A value the receiver is already using is added to the list it belongs to,
 # so a receiver started from an edited signus.cfg shows its own setting
@@ -67,15 +67,27 @@ DOPPLER_STEP_CHOICES_HZ = (25, 50, 125, 250, 500)
 FINE_STEP_CHOICES_HZ = (1, 5, 10, 25, 50)
 PFA_CHOICES = (1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8)
 
+# Coherent integration times, in seconds, offered as whole numbers of the
+# 1 ms C/A code period -- the only lengths that integrate coherently, since
+# the replica is the code tiled to length. Stops at 10 ms: the navigation
+# message can flip the carrier's sign every 20 ms and the receiver does not
+# yet know where those boundaries fall, so a longer integration risks
+# cancelling itself. Labelled in milliseconds, which is how they read.
+COH_TIME_CHOICES_S = (0.001, 0.002, 0.004, 0.005, 0.010)
+
 # Shown while the receiver is unreachable, so the controls still render with
-# plausible positions instead of the page failing to load. Mirrors
-# signus.cfg's ACQ_GPS_* values; it is never sent anywhere, and the moment
-# the receiver answers its own values replace these.
+# plausible positions instead of the page failing to load. Mirrors the
+# ACQ_GPS_* and SKY_* values in signus.cfg; it is never sent anywhere, and
+# the moment the receiver answers, its own values replace these.
 TUNING_FALLBACK = {
+    "COH-TIME-S": 0.001,
+    "N-NONCOH": 10,
     "DOPPLER-MAX-HZ": 9000.0,
     "DOPPLER-STEP-HZ": 125.0,
     "FINE-DOPPLER-STEP-HZ": 10.0,
     "PFA": 1e-3,
+    "MIN-ELEVATION-DEG": 0.0,
+    "REFRESH-PERIOD-S": 1.0,
 }
 
 ui.page_opts(title="SDR — GPS L1 acquisition", fillable=False)
@@ -178,28 +190,101 @@ def _choices(offered, current):
     return {"%g" % value: "%g" % value for value in values}
 
 
-with ui.sidebar(width=330, open="desktop"):
-    ui.markdown("#### Acquisition")
+def _ms_choices(offered, current):
+    """Seconds as keys, milliseconds as labels: 0.004 shows as '4 ms'."""
+    values = sorted({float(v) for v in offered} | {float(current)})
 
+    return {"%g" % value: "%g ms" % (value * 1e3) for value in values}
+
+
+with ui.sidebar(width=330, open="desktop"):
     _values = _tuning_initial["values"]
 
-    ui.input_slider("doppler_max", "Doppler search ± [Hz]",
-                    min=1000, max=25000, step=500,
-                    value=_values["DOPPLER-MAX-HZ"])
+    ui.markdown("#### Integration")
 
-    ui.input_select("doppler_step", "Doppler bin [Hz]",
-                    choices=_choices(DOPPLER_STEP_CHOICES_HZ,
-                                     _values["DOPPLER-STEP-HZ"]),
-                    selected="%g" % _values["DOPPLER-STEP-HZ"])
+    # Every control carries a tooltip rather than a longer label: what each
+    # of these does to a scan takes a sentence to say, and a sentence per
+    # control would leave no room for the controls.
+    with ui.tooltip(placement="right"):
+        ui.input_select("coh_time", "Coherent integration",
+                        choices=_ms_choices(COH_TIME_CHOICES_S,
+                                            _values["COH-TIME-S"]),
+                        selected="%g" % _values["COH-TIME-S"])
+        ("How long the signal is added up with its phase kept. This is where "
+         "the processing gain comes from — doubling it buys about 3 dB — but "
+         "the navigation data can flip the carrier's sign every 20 ms, so "
+         "beyond 10 ms an integration starts cancelling itself. Must be a "
+         "whole number of 1 ms code periods.")
 
-    ui.input_select("fine_step", "Fine Doppler bin [Hz]",
-                    choices=_choices(FINE_STEP_CHOICES_HZ,
-                                     _values["FINE-DOPPLER-STEP-HZ"]),
-                    selected="%g" % _values["FINE-DOPPLER-STEP-HZ"])
+    with ui.tooltip(placement="right"):
+        ui.input_slider("n_noncoh", "Non-coherent sums", min=1, max=100, step=1,
+                        value=_values["N-NONCOH"])
+        ("How many coherent blocks have their magnitudes added. Survives the "
+         "unknown data bits, so it extends the dwell past the 10 ms limit, "
+         "but only buys about 5·log₁₀(N) because the noise is squared along "
+         "with the signal. Dwell cannot exceed one captured block.")
 
-    ui.input_select("pfa", "False alarm probability",
-                    choices=_choices(PFA_CHOICES, _values["PFA"]),
-                    selected="%g" % _values["PFA"])
+    ui.markdown("#### Doppler search")
+
+    with ui.tooltip(placement="right"):
+        ui.input_slider("doppler_max", "Search range ± [Hz]",
+                        min=1000, max=25000, step=500,
+                        value=_values["DOPPLER-MAX-HZ"])
+        ("How far either side of L1 the receiver looks. Real Doppler reaches "
+         "about ±5 kHz; the dongle's crystal adds roughly 1.6 kHz per ppm of "
+         "drift on top. Narrowing it costs nothing if the true offset is "
+         "inside, and lowers the detection threshold slightly.")
+
+    with ui.tooltip(placement="right"):
+        ui.input_select("doppler_step", "Bin size [Hz]",
+                        choices=_choices(DOPPLER_STEP_CHOICES_HZ,
+                                         _values["DOPPLER-STEP-HZ"]),
+                        selected="%g" % _values["DOPPLER-STEP-HZ"])
+        ("How finely the search range is divided. A bin much wider than "
+         "1/(2·coherent time) loses the peak between bins; a finer one costs "
+         "one more correlation per satellite per block. Cannot be wider than "
+         "the search range itself.")
+
+    with ui.tooltip(placement="right"):
+        ui.input_select("fine_step", "Fine bin size [Hz]",
+                        choices=_choices(FINE_STEP_CHOICES_HZ,
+                                         _values["FINE-DOPPLER-STEP-HZ"]),
+                        selected="%g" % _values["FINE-DOPPLER-STEP-HZ"])
+        ("Resolution of the second pass, run only where something was found: "
+         "one coarse bin either side of the peak, at this step. Sets how "
+         "precisely the reported Doppler is known. Cannot be coarser than "
+         "the bin it refines.")
+
+    ui.markdown("#### Detection")
+
+    with ui.tooltip(placement="right"):
+        ui.input_select("pfa", "False alarm probability",
+                        choices=_choices(PFA_CHOICES, _values["PFA"]),
+                        selected="%g" % _values["PFA"])
+        ("The chance a scan calls noise a satellite. Spread over the whole "
+         "search space, so widening the search raises the threshold each bin "
+         "must clear. Loosen it to find weak signals at the cost of spurious "
+         "detections; tighten it for certainty.")
+
+    ui.markdown("#### Sky")
+
+    with ui.tooltip(placement="right"):
+        ui.input_slider("min_elevation", "Elevation mask [°]",
+                        min=0, max=45, step=1,
+                        value=_values["MIN-ELEVATION-DEG"])
+        ("How high a satellite must be before the receiver looks for it. 0° "
+         "is the whole sky above the horizon. Raising it drops the satellites "
+         "whose signal travels furthest through the atmosphere, and shortens "
+         "every scan by searching for fewer.")
+
+    with ui.tooltip(placement="right"):
+        ui.input_slider("refresh_period", "Sky refresh [s]",
+                        min=0.25, max=10.0, step=0.25,
+                        value=_values["REFRESH-PERIOD-S"])
+        ("How often the orbits are re-propagated to decide what is overhead. "
+         "Pure arithmetic with no network access, so this is cheap; a "
+         "satellite takes minutes to cross the horizon, so a second is "
+         "already far finer than the sky needs.")
 
     ui.input_action_button("apply_tuning", "Apply", class_="btn-primary")
 
@@ -213,24 +298,30 @@ with ui.sidebar(width=330, open="desktop"):
         if bins is None:
             return ui.markdown("Receiver not reached yet.")
 
-        # The bin count is the cost of the setting and P_fa is its strictness,
-        # but they are not independent: the false-alarm rate is shared out
-        # over the whole search space, so widening the search tightens the
-        # threshold each bin has to clear. Both are shown because neither
-        # number means much on its own.
+        # The dwell is what decides whether a weak satellite is found, and
+        # the bin count is what the scan costs. Neither is any one control's
+        # value: both are products of two of them, and the false-alarm rate
+        # is spread over the search space, so widening the search tightens
+        # the threshold every bin has to clear. Shown together because none
+        # of the three means much alone.
         return ui.markdown(
-            "In force: **%d Doppler bins**, P_fa **%g** over the search space."
-            % (bins, state["values"]["PFA"]))
+            "In force: **%.0f ms dwell**, **%d Doppler bins**, P_fa **%g** "
+            "over the search space."
+            % (state["dwell_s"] * 1e3, bins, state["values"]["PFA"]))
 
 
 @reactive.effect
 @reactive.event(input.apply_tuning)
 def _apply_tuning():
     requested = {
+        "COH-TIME-S": float(input.coh_time()),
+        "N-NONCOH": int(input.n_noncoh()),
         "DOPPLER-MAX-HZ": float(input.doppler_max()),
         "DOPPLER-STEP-HZ": float(input.doppler_step()),
         "FINE-DOPPLER-STEP-HZ": float(input.fine_step()),
         "PFA": float(input.pfa()),
+        "MIN-ELEVATION-DEG": float(input.min_elevation()),
+        "REFRESH-PERIOD-S": float(input.refresh_period()),
     }
 
     # Only what moved. The receiver takes a partial set, and sending just the

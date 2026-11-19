@@ -1,5 +1,5 @@
 """
-The control surface: HTTP for changing acquisition parameters mid-run.
+The control surface: HTTP for changing receiver parameters mid-run.
 
 The two existing streams are fire-and-forget PUB/SUB, which is right for
 carrying frames to a display and wrong for taking a command: a publisher
@@ -12,7 +12,7 @@ It runs on a daemon thread inside the receiver process rather than as a
 service of its own, because what it edits is an object in that process. A
 separate service would have to ship each change over another socket and
 would raise the question of which copy of the parameters is authoritative;
-here there is only one, and AcquisitionTuning already makes it safe to write
+here there is only one, and ReceiverTuning already makes it safe to write
 from this thread while the acquisition loop reads it.
 
 Bound to the loopback interface by default. The endpoint changes what the
@@ -26,8 +26,6 @@ import threading
 from fastapi import FastAPI, HTTPException
 from pydantic import RootModel
 
-from sdr.src.config.tuning import doppler_bins, limits
-
 logger = logging.getLogger(__name__)
 
 # Default port of the control API. Clear of the stream sockets (5556 scan,
@@ -37,35 +35,21 @@ CONTROL_PORT = 8765
 
 class TuningRequest(RootModel):
     """
-    A partial set of acquisition parameters: {"PFA": 1e-5}.
+    A partial set of parameters: {"PFA": 1e-5}.
 
     A bare mapping rather than a model with a field per parameter, because
-    which keys are tunable is AcquisitionTuning's to state --- a second list
-    of them here would be a second thing to keep in step with signus.cfg.
-    Validation of names and ranges therefore happens in the store, and this
-    only has to get the request as far as it.
+    which keys are tunable is ReceiverTuning's to state --- a second list of
+    them here would be a second thing to keep in step with signus.cfg.
+    Validation of names, ranges and the relations between them therefore
+    happens in the store, and this only has to get the request as far as it.
     """
 
     root: dict[str, float]
 
 
-def _state(tuning):
-    """What the receiver is acquiring with, and what it will accept."""
-    values = tuning.snapshot()
-
-    return {
-        "values": dict(values),
-        "limits": limits(),
-        # The four values alone do not say what they cost or how strict they
-        # are. Reported so a dashboard can show the consequence of a setting
-        # next to the setting, instead of leaving it to be inferred.
-        "doppler_bins": doppler_bins(values),
-    }
-
-
 def create_app(tuning):
     """
-    The control API over one AcquisitionTuning.
+    The control API over one ReceiverTuning.
 
     Takes the store rather than reaching for a global, so a test can drive a
     throwaway one.
@@ -74,7 +58,7 @@ def create_app(tuning):
 
     @app.get("/tuning")
     def read_tuning():
-        return _state(tuning)
+        return tuning.state()
 
     @app.post("/tuning")
     def write_tuning(request: TuningRequest):
@@ -87,7 +71,7 @@ def create_app(tuning):
             # moved the control.
             raise HTTPException(status_code=422, detail=str(e)) from None
 
-        return _state(tuning)
+        return tuning.state()
 
     return app
 
@@ -97,7 +81,8 @@ def start_control_api(tuning, port=CONTROL_PORT, host="127.0.0.1"):
     Serve the control API on a background thread.
 
     Parameters:
-        tuning: the AcquisitionTuning the acquisition loop reads.
+        tuning: the ReceiverTuning the acquisition loop and the satellite
+            tracker read.
         port, host: where to listen. The default host keeps it off the
             network.
 

@@ -107,11 +107,17 @@ def load_config(config_path):
         # estimate_noise_variance tenga la misma longitud que el bloque de muestras.
         params["REPLICA-RATE-HZ"] = float(config["RAW_FS_HZ"])
         params["FIF-HZ"] = float(config["RAW_FIF_HZ"])
-        
-        # Which satellites are overhead is not configuration: it changes
-        # while the receiver runs, so it is tracked at run time from
-        # GPS-GP-DATA-OUT rather than frozen into params here. See
-        # satdat.visible.
+
+        # Which satellites to look for: not the set itself, which changes
+        # while the receiver runs and is tracked from GPS-GP-DATA-OUT (see
+        # satdat.visible), but the rules that decide it.
+        #
+        # Defaulted rather than required, so a signus.cfg written before the
+        # SKY section existed still boots, with the behaviour it had then:
+        # the whole sky above the horizon, recomputed every second.
+        params["MIN-ELEVATION-DEG"] = float(config.get("SKY_MIN_ELEVATION_DEG", 0.0))
+        params["REFRESH-PERIOD-S"] = float(config.get("SKY_REFRESH_PERIOD_S", 1.0))
+
         return params
     except FileNotFoundError as e:
         logger.error(f"Configuration file not found: {e}")
