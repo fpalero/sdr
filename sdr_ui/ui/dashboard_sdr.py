@@ -299,26 +299,29 @@ with ui.sidebar(width=330, open="desktop"):
          "satellite takes minutes to cross the horizon, so a second is "
          "already far finer than the sky needs.")
 
-    @render.ui
-    def tuning_status():
-        if tuning_error() is not None:
-            return ui.markdown("**Not applied** — %s" % tuning_error())
 
-        state = tuning_state()
-        bins = state.get("doppler_bins")
-        if bins is None:
-            return ui.markdown("Receiver not reached yet.")
+# What the controls in the sidebar add up to, across the top of the page
+# rather than under them. None of these three is any one control's value:
+# the dwell and the bin count are each the product of two, and the
+# false-alarm rate is spread over the whole search space, so widening the
+# search tightens the threshold every bin has to clear. They describe the
+# scan the plots below are showing, which is where the eye is, and they also
+# state what the receiver actually has in force rather than where the
+# controls have been left.
+@render.ui
+def tuning_status():
+    if tuning_error() is not None:
+        return ui.markdown("**Not applied** — %s" % tuning_error())
 
-        # The dwell is what decides whether a weak satellite is found, and
-        # the bin count is what the scan costs. Neither is any one control's
-        # value: both are products of two of them, and the false-alarm rate
-        # is spread over the search space, so widening the search tightens
-        # the threshold every bin has to clear. Shown together because none
-        # of the three means much alone.
-        return ui.markdown(
-            "In force: **%.0f ms dwell**, **%d Doppler bins**, P_fa **%g** "
-            "over the search space."
-            % (state["dwell_s"] * 1e3, bins, state["values"]["PFA"]))
+    state = tuning_state()
+    bins = state.get("doppler_bins")
+    if bins is None:
+        return ui.markdown("Receiver not reached yet.")
+
+    return ui.markdown(
+        "In force: **%.0f ms dwell**, **%d Doppler bins**, P_fa **%g** "
+        "over the search space."
+        % (state["dwell_s"] * 1e3, bins, state["values"]["PFA"]))
 
 
 @reactive.effect
