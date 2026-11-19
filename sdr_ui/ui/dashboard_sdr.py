@@ -52,6 +52,13 @@ SAT_TABLE_HEIGHT = "100%"
 # default 100 dpi, so the margins tuned below still land where intended.
 PLOT_HEIGHT_PX = 320
 
+# How often the sidebar's controls are compared against what the receiver has
+# in force, and any difference sent. There is no Apply button: a change takes
+# effect on the next scan, and this is the delay before it is asked for.
+# Short enough to feel immediate, long enough that dragging a slider across
+# its range is a few requests rather than one per position it passes through.
+APPLY_PERIOD_S = 0.3
+
 # What the sidebar offers for each parameter. Not the receiver's limits,
 # which it reports itself and enforces either way: these are the settings
 # worth trying. The Doppler bin sizes bracket the 125 Hz the receiver ships
@@ -180,6 +187,12 @@ _tuning_initial, _tuning_initial_error = _initial_tuning()
 tuning_state = reactive.value(_tuning_initial)
 tuning_error = reactive.value(_tuning_initial_error)
 
+# The last set of control positions that was sent to the receiver, or tried.
+# A plain list rather than a reactive value, for the reason _seen_seq is one:
+# the effect that applies the controls both reads it and writes it, and a
+# reactive value there would re-trigger that effect endlessly.
+_last_attempt = [None]
+
 
 def _choices(offered, current):
     """The offered values plus whatever the receiver is actually using."""
@@ -286,8 +299,6 @@ with ui.sidebar(width=330, open="desktop"):
          "satellite takes minutes to cross the horizon, so a second is "
          "already far finer than the sky needs.")
 
-    ui.input_action_button("apply_tuning", "Apply", class_="btn-primary")
-
     @render.ui
     def tuning_status():
         if tuning_error() is not None:
@@ -311,24 +322,44 @@ with ui.sidebar(width=330, open="desktop"):
 
 
 @reactive.effect
-@reactive.event(input.apply_tuning)
 def _apply_tuning():
-    requested = {
-        "COH-TIME-S": float(input.coh_time()),
-        "N-NONCOH": int(input.n_noncoh()),
-        "DOPPLER-MAX-HZ": float(input.doppler_max()),
-        "DOPPLER-STEP-HZ": float(input.doppler_step()),
-        "FINE-DOPPLER-STEP-HZ": float(input.fine_step()),
-        "PFA": float(input.pfa()),
-        "MIN-ELEVATION-DEG": float(input.min_elevation()),
-        "REFRESH-PERIOD-S": float(input.refresh_period()),
-    }
+    # Driven by its own timer rather than by the controls changing. A slider
+    # reports every position it passes through while it is being dragged, and
+    # each one would be a separate blocking request to the receiver; reading
+    # where the controls have got to a few times a second collapses a drag
+    # into the value it came to rest on.
+    reactive.invalidate_later(APPLY_PERIOD_S)
+
+    # Isolated for the same reason: taking a reactive dependency on the
+    # controls here would make this run on every intermediate position too,
+    # which is exactly what the timer is here to avoid.
+    with reactive.isolate():
+        requested = {
+            "COH-TIME-S": float(input.coh_time()),
+            "N-NONCOH": int(input.n_noncoh()),
+            "DOPPLER-MAX-HZ": float(input.doppler_max()),
+            "DOPPLER-STEP-HZ": float(input.doppler_step()),
+            "FINE-DOPPLER-STEP-HZ": float(input.fine_step()),
+            "PFA": float(input.pfa()),
+            "MIN-ELEVATION-DEG": float(input.min_elevation()),
+            "REFRESH-PERIOD-S": float(input.refresh_period()),
+        }
+        state = tuning_state()
+
+    # Nothing has moved since the last attempt. Checked before the difference
+    # below, because a request the receiver refused leaves the controls
+    # disagreeing with what is in force for as long as it is on screen:
+    # without this the same rejection would be sent, and logged, several
+    # times a second.
+    if requested == _last_attempt[0]:
+        return
+    _last_attempt[0] = dict(requested)
 
     # Only what moved. The receiver takes a partial set, and sending just the
     # difference means its reply reports on the change that was asked for
-    # rather than restating the three controls that were left alone.
+    # rather than restating the seven controls that were left alone.
     changes = {key: value for key, value in requested.items()
-               if value != tuning_state()["values"].get(key)}
+               if value != state["values"].get(key)}
 
     if not changes:
         tuning_error.set(None)
@@ -340,7 +371,9 @@ def _apply_tuning():
     except tuning.TuningError as e:
         # The receiver rejected it or never saw it; either way nothing
         # changed there, so the sidebar keeps showing the values still in
-        # force and says why the new ones are not among them.
+        # force and says why the new ones are not among them. The control is
+        # left where it was put rather than snapped back, so what was asked
+        # for stays visible next to the reason it was refused.
         tuning_error.set(str(e))
 
 
@@ -411,8 +444,42 @@ with ui.layout_columns(col_widths={"sm": 12, "md": 12, "lg": [6, 6, 6, 6]}):
             ax.set_ylim(90, 0)
             # No ring at 90°: the zenith is the centre point, and a label
             # on it only collides with whatever satellite is overhead.
-            ax.set_yticks([0, 30, 60])
-            ax.set_yticklabels(['0°', '30°', '60°'], fontsize=9, color='gray')
+            # The elevation mask, as the band of sky it removes.
+            #
+            # Drawn from the value in force at the receiver rather than from
+            # the slider: satellites below the mask are filtered out by the
+            # tracker before they ever reach the iq stream, so the band marks
+            # a region that is empty by construction. A band drawn from an
+            # unapplied slider would instead sit over satellites that are
+            # still being searched, and claim they were excluded when they
+            # were not.
+            mask_deg = tuning_state()["values"]["MIN-ELEVATION-DEG"]
+
+            # The radial axis runs from the zenith at the centre to the
+            # horizon at the rim, so the excluded sky is the outer annulus:
+            # elevation 0 out at the edge, inwards to the mask.
+            rings = [0, 30, 60]
+            if mask_deg > 0:
+                theta = np.linspace(0, 2 * np.pi, 181)
+
+                ax.fill_between(theta, 0, mask_deg, color='#d62728',
+                                alpha=0.12, linewidth=0, zorder=0)
+                # The boundary drawn as well as the fill: at a small mask the
+                # band is a sliver, and the line is what remains legible.
+                ax.plot(theta, np.full_like(theta, mask_deg), color='#d62728',
+                        linewidth=1.0, linestyle='--', alpha=0.7, zorder=1)
+                ax.annotate("mask %g°" % mask_deg,
+                            xy=(np.pi, mask_deg / 2),
+                            ha='center', va='center',
+                            fontsize=8, color='#d62728', zorder=2)
+
+                # Labelled like the other rings, so the boundary can be read
+                # off the axis rather than only inferred from the shading.
+                rings = sorted(set(rings) | {mask_deg})
+
+            ax.set_yticks(rings)
+            ax.set_yticklabels(['%g°' % ring for ring in rings],
+                               fontsize=9, color='gray')
 
             # Etiquetas de puntos cardinales
             ax.set_xticks(np.radians([0, 45, 90, 135, 180, 225, 270, 315]))
