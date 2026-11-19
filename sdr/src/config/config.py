@@ -2,9 +2,6 @@ import logging
 import os
 
 import sys
-from pathlib import Path
-from sdr.src.satdat.skyfield import get_gnss_data, get_gnss_above, get_current_location_data
-from sdr.src.satdat.data import GPS_GP_DATA
 
 logger = logging.getLogger(__name__)
 
@@ -86,27 +83,35 @@ def load_config(config_path):
         # PRNs reducidos para iterar rápido; restaurar range(1, 33) para un barrido completo
         params["GPS"] =  list(range(1, 32))
         params["GPS-GP-DATA-OUT"] = "./sources/celestrack/gps_data.txt"
+        # read_config keeps every value as text, so the conversion happens
+        # here: params is what the DSP consumes, and acq does arithmetic
+        # straight on these entries. Left as strings, "10" * 2048 silently
+        # builds a 4096-character string instead of a sample count, and the
+        # receiver dies on the first block it captures.
         params["CAPTURE-RATE-HZ"] = 2.048e6
-        params["RAW-FS-HZ"] = config["RAW_FS_HZ"]
-        params["COH-TIME-S"] = config["ACQ_GPS_COH_TIME_S"]
-        params["N-NONCOH"] = config["ACQ_GPS_N_NONCOH"]                 # Dwell de 100 ms: ~+3.5 dB sobre 20 (5*log10(N))
-    
+        params["RAW-FS-HZ"] = float(config["RAW_FS_HZ"])
+        params["COH-TIME-S"] = float(config["ACQ_GPS_COH_TIME_S"])
+        params["N-NONCOH"] = int(config["ACQ_GPS_N_NONCOH"])             # Dwell de 100 ms: ~+3.5 dB sobre 20 (5*log10(N))
+
         # OPTIMIZACIÓN DOPPLER (Evita buscar frecuencias físicamente imposibles en estático)
-        params["DOPPLER-MAX-HZ"] = config["ACQ_GPS_DOPPLER_MAX_HZ"] #float(8000)        # ±5 kHz de Doppler real + margen por deriva de reloj (~1.6 kHz a 1 ppm)
-        params["DOPPLER-STEP-HZ"] = config["ACQ_GPS_DOPPLER_STEP_HZ"] #float(500)        # Half-bin search (docs §8)
-        params["FINE-DOPPLER-STEP-HZ"] = config["ACQ_GPS_FINE_DOPPLER_STEP_HZ"] #float(50)
-    
-        params["PFA"] = config["ACQ_GPS_PFA"] #float(1e-6)
-    
+        params["DOPPLER-MAX-HZ"] = float(config["ACQ_GPS_DOPPLER_MAX_HZ"]) #float(8000)        # ±5 kHz de Doppler real + margen por deriva de reloj (~1.6 kHz a 1 ppm)
+        params["DOPPLER-STEP-HZ"] = float(config["ACQ_GPS_DOPPLER_STEP_HZ"]) #float(500)        # Half-bin search (docs §8)
+        params["FINE-DOPPLER-STEP-HZ"] = float(config["ACQ_GPS_FINE_DOPPLER_STEP_HZ"]) #float(50)
+
+        params["PFA"] = float(config["ACQ_GPS_PFA"]) #float(1e-6)
+
         params["CODE-CHIPS"] = GPS_CA_CODE_CHIPS
         params["CHIP-RATE-HZ"] = GPS_CA_CHIP_RATE_HZ
-    
+
         # Debe ser la tasa de muestreo, no la de chip, para que el código aleatorio de
         # estimate_noise_variance tenga la misma longitud que el bloque de muestras.
-        params["REPLICA-RATE-HZ"] = config["RAW_FS_HZ"]
-        params["FIF-HZ"] = config["RAW_FIF_HZ"]
+        params["REPLICA-RATE-HZ"] = float(config["RAW_FS_HZ"])
+        params["FIF-HZ"] = float(config["RAW_FIF_HZ"])
         
-        params["GPS-PRN"] = _find_local_satellites(params["GPS-GP-DATA-OUT"])
+        # Which satellites are overhead is not configuration: it changes
+        # while the receiver runs, so it is tracked at run time from
+        # GPS-GP-DATA-OUT rather than frozen into params here. See
+        # satdat.visible.
         return params
     except FileNotFoundError as e:
         logger.error(f"Configuration file not found: {e}")
@@ -114,14 +119,3 @@ def load_config(config_path):
     except ValueError as e:
         logger.error(f"Error reading configuration file: {e}")
         sys.exit(1)
-    
-def _find_local_satellites(gps_data_file: str) -> list[int]:
-    
-    #Create the directory if it doesn't exist
-    filepath = Path(gps_data_file)
-    filepath.parent.mkdir(parents=True, exist_ok=True)
-    
-    gps_data = get_gnss_data(gps_url_almanac=GPS_GP_DATA, file_name=gps_data_file)
-    lat, lon, alt = get_current_location_data()
-    above_satellites = get_gnss_above(gps_data, lat, lon, alt, min_elevation=0.0)
-    return [sat['prn'] for sat in above_satellites]

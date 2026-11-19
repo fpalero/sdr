@@ -8,7 +8,8 @@ than no frame.
 
     iq   (5557) published by the capture stage as every block arrives:
                 a decimated view of the raw signal, for the I/Q and
-                spectrum plots.
+                spectrum plots, plus the satellites currently above the
+                horizon, for the skyplot.
 
     scan (5556) published by the acquisition loop as every scan
                 completes, whether or not anything was acquired: an
@@ -24,6 +25,17 @@ Conflate is what makes "lose the old, keep the current" true.
 
 ZMQ_CONFLATE does not support multipart messages, so an iq frame is one
 frame: a length-prefixed JSON header followed by the two arrays.
+
+The visible satellites ride on the iq stream and not on the scan stream
+because they are predicted from the almanac rather than measured: they are
+known before anything has been acquired, and stay known while nothing is.
+Carrying them on the scan stream would make the skyplot wait a whole scan
+to move, and go blank whenever acquisition found nothing. The header's
+"visible" is a list of {"prn", "az_deg", "el_deg"} -- the least a skyplot
+needs, to one decimal, because this frame goes out ten times a second and
+no plot resolves finer than a degree. An empty list means the receiver has
+no sky to show; the acquired subset is whatever the scan stream's "sats"
+says, matched on "prn".
 """
 import json
 
@@ -90,14 +102,20 @@ def scan_subscriber(context):
     return _subscriber(context, SCAN_CONNECT, hwm=SCAN_HWM)
 
 
-def publish_iq(socket, block, t, fs_hz, f_center_hz):
+def publish_iq(socket, block, t, fs_hz, f_center_hz, visible_sats):
     """
     Send the plottable view of one captured block.
 
     Derives the view here rather than at the call site so that one place
     owns what a preview is: a slice for the time plots, a PSD computed
     over the whole block (where there are enough Welch segments to average
-    into a smooth curve), and the RMS level of the front end.
+    into a smooth curve), the RMS level of the front end, and where the
+    satellites are in the sky.
+
+    Parameters:
+        visible_sats: a satdat.visible.VisibleSatellites snapshot. Trimmed
+            to the three fields a skyplot draws from, here rather than at
+            the call site, so the wire shape has one owner.
     """
     f_start_hz, f_step_hz, psd_db = compute_psd(block, fs_hz)
 
@@ -113,6 +131,15 @@ def publish_iq(socket, block, t, fs_hz, f_center_hz):
         "rms": float(np.abs(block).std()),
         "psd_f_start_hz": f_start_hz,
         "psd_f_step_hz": f_step_hz,
+        # The tracker calls the elevation angle "altitude", which on the
+        # wire would read as a height above the ground; renamed here so a
+        # consumer cannot plot metres as degrees. Rounded because a tenth
+        # of a degree is already finer than the plot, and the untruncated
+        # floats are most of this frame's header.
+        "visible": [{"prn": int(sat["prn"]),
+                     "az_deg": round(float(sat["azimuth"]), 1),
+                     "el_deg": round(float(sat["altitude"]), 1)}
+                    for sat in visible_sats],
     }).encode("utf-8")
 
     socket.send(b"".join([

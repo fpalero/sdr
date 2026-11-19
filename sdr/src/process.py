@@ -13,7 +13,7 @@ from sdr.src.codes.gps_code import compute_gps_ca_code, get_local_code
 CENTER_FREQ_HZ = 1575.42e6
 
 
-def processing(timeout: int, params: dict):
+def processing(timeout: int, params: dict, visible):
     """
     Acquire GPS satellites from the captured stream, yielding one scan
     record per processed block.
@@ -21,11 +21,18 @@ def processing(timeout: int, params: dict):
     The plottable views of the signal are published by the capture stage,
     at the rate blocks arrive; this only reports acquisition results.
 
+    Parameters:
+        visible: a satdat.visible.VisibleSatellites. Read once per scan, so
+            each scan searches the sky as it is at that moment rather than
+            as it was when the receiver started, and handed to the capture
+            stage, which publishes the same sky on the iq stream for the
+            skyplot to draw.
+
     Yields:
         scan: dict with the scan timestamp and the satellites acquired
               ("sats", empty when the scan detected nothing).
     """
-    capture_thread = start_capture_rtlsdr(freq=CENTER_FREQ_HZ, rate=params["CAPTURE-RATE-HZ"], gain="49.6", duration=0.25, bias_t=False)
+    capture_thread = start_capture_rtlsdr(freq=CENTER_FREQ_HZ, rate=params["CAPTURE-RATE-HZ"], gain="49.6", duration=0.25, bias_t=False, visible=visible)
 
     context = zmq.Context()
     socket = context.socket(zmq.SUB)
@@ -40,12 +47,16 @@ def processing(timeout: int, params: dict):
     n_samples = int(round(float(params["COH-TIME-S"]) * float(params["RAW-FS-HZ"])))
     n_needed = params["N-NONCOH"] * n_samples
 
-    # Precompute the local code replica for every PRN once, instead of
-    # regenerating it on every scan.
+    # The replica for a PRN, built the first time that satellite rises and
+    # kept afterwards. A cache rather than a table fixed up front, because
+    # the set of PRNs to search changes while the receiver runs.
     local_codes = {}
-    for prn in params["GPS-PRN"]:
-        code = compute_gps_ca_code(prn)
-        local_codes[prn] = get_local_code(code, n_samples, float(params["RAW-FS-HZ"]), float(params["CHIP-RATE-HZ"]))
+
+    def local_code_for(prn):
+        if prn not in local_codes:
+            code = compute_gps_ca_code(prn)
+            local_codes[prn] = get_local_code(code, n_samples, float(params["RAW-FS-HZ"]), float(params["CHIP-RATE-HZ"]))
+        return local_codes[prn]
 
     try:
         RUN = True
@@ -76,9 +87,14 @@ def processing(timeout: int, params: dict):
             last_block = samples[(n_blocks - 1) * n_samples:n_blocks * n_samples]
             noise_variance = estimate_noise_variance(last_block, params["FIF-HZ"], params["RAW-FS-HZ"], params["REPLICA-RATE-HZ"])
 
+            # Read once per scan, not once per PRN: the tracker thread
+            # rewrites it underneath, and every satellite in a record has
+            # to come from the same sky.
+            prns = visible.prns()
+
             sats = []
-            for prn in params["GPS-PRN"]:
-                local_code = local_codes[prn]
+            for prn in prns:
+                local_code = local_code_for(prn)
 
                 acq = acquire_prn(samples, local_code, params, params["RAW-FS-HZ"], params["FIF-HZ"], noise_variance=noise_variance)
 

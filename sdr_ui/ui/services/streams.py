@@ -8,7 +8,8 @@ than no frame.
 
     iq   (5557) published by the capture stage as every block arrives:
                 a decimated view of the raw signal, for the I/Q and
-                spectrum plots.
+                spectrum plots, plus the satellites currently above the
+                horizon, for the skyplot.
 
     scan (5556) published by the acquisition loop as every scan
                 completes, whether or not anything was acquired: an
@@ -24,6 +25,17 @@ Conflate is what makes "lose the old, keep the current" true.
 
 ZMQ_CONFLATE does not support multipart messages, so an iq frame is one
 frame: a length-prefixed JSON header followed by the two arrays.
+
+The visible satellites arrive on the iq stream and not on the scan stream
+because they are predicted from the almanac rather than measured: they are
+known before anything has been acquired, and stay known while nothing is.
+Carrying them on the scan stream would make the skyplot wait a whole scan
+to move, and go blank whenever acquisition found nothing. The header's
+"visible" is a list of {"prn", "az_deg", "el_deg"} -- the least a skyplot
+needs, to one decimal, because this frame arrives ten times a second and
+no plot resolves finer than a degree. An empty list means the receiver has
+no sky to show; which of them are acquired is whatever the scan stream's
+"sats" says, matched on "prn".
 """
 import json
 

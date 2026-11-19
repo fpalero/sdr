@@ -15,7 +15,7 @@ CAPTURE_ERROR = []
 def stream_rtlsdr(socket, sample):
     socket.send(sample.tobytes())
 
-def capture_rtlsdr(freq, rate, gain, duration, bias_t):
+def capture_rtlsdr(freq, rate, gain, duration, bias_t, visible):
     # 1. Instanciar el dispositivo
     sdr = RtlSdr()
 
@@ -75,8 +75,13 @@ def capture_rtlsdr(freq, rate, gain, duration, bias_t):
                 remaining = n
                 block = np.concatenate(parts) if len(parts) > 1 else parts[0]
                 stream_rtlsdr(socket, block)
+                # Read once per block, not once per run: the tracker's
+                # thread swaps the whole tuple under its own lock, so this
+                # is a pointer read, and taking it here is what lets the
+                # skyplot turn at the capture rate instead of the scan's.
                 publish_iq(preview, block, t=datetime.now().timestamp(),
-                           fs_hz=rate, f_center_hz=freq)
+                           fs_hz=rate, f_center_hz=freq,
+                           visible_sats=visible.snapshot())
                 parts.clear()
 
             if STOP.is_set():
@@ -93,12 +98,18 @@ def capture_rtlsdr(freq, rate, gain, duration, bias_t):
         context.term()
         sdr.close()
 
-def start_capture_rtlsdr(freq, rate, gain, duration, bias_t):
-    """Run the endless capture in a background thread; report failures to the terminal."""
+def start_capture_rtlsdr(freq, rate, gain, duration, bias_t, visible):
+    """
+    Run the endless capture in a background thread; report failures to the terminal.
+
+    Takes the caller's VisibleSatellites rather than starting its own: the
+    tracker's construction is two HTTP lookups, and a second instance would
+    give the skyplot and the acquisition loop two skies that disagree.
+    """
     STOP.clear() # Asegura que el evento esté limpio si se reinicia
     def run():
         try:
-            capture_rtlsdr(freq, rate, gain, duration, bias_t)
+            capture_rtlsdr(freq, rate, gain, duration, bias_t, visible)
         except Exception as e:
             CAPTURE_ERROR.append(str(e))
             print(f"ERROR: capture failed: {e}", file=sys.stderr)

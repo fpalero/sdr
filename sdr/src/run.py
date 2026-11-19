@@ -8,6 +8,7 @@ import zmq
 from sdr.src.config.config import load_config
 from sdr.src.logs.logger import auto_decorate_my_code_only, configure
 from sdr.src.process import processing
+from sdr.src.satdat.visible import track_visible_satellites
 from sdr.src.server.streams import publish_scan, scan_publisher
 
 logger = logging.getLogger(__name__)
@@ -55,12 +56,18 @@ def main():
         
     if args.timeout <= 0:
         logger.debug("No timeout set. The application will run indefinitely until manually stopped.")
-    
-    
-    _run(timeout=args.timeout, params=params)
 
 
-def _run(timeout: int, params: dict):
+    # Started here rather than inside the acquisition loop so its thread has
+    # the same lifetime as the run, and is stopped even if the loop raises.
+    visible = track_visible_satellites(params["GPS-GP-DATA-OUT"])
+    try:
+        _run(timeout=args.timeout, params=params, visible=visible)
+    finally:
+        visible.stop()
+
+
+def _run(timeout: int, params: dict, visible):
     """Drive the acquisition loop, reporting and publishing every scan."""
     context = zmq.Context()
     socket = scan_publisher(context)
@@ -68,7 +75,7 @@ def _run(timeout: int, params: dict):
     try:
         # closing() so that the generator's teardown (stopping the capture,
         # releasing its sockets) still runs if this loop exits early.
-        with contextlib.closing(processing(timeout=timeout, params=params)) as scans:
+        with contextlib.closing(processing(timeout=timeout, params=params, visible=visible)) as scans:
             for scan in scans:
                 for sat in scan["sats"]:
                     logger.info(
