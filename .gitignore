@@ -21,3 +21,14 @@ sdr/gps_data.txt
 
 # Local agent permissions, with absolute paths from this machine.
 .claude/
+
+# Agent scratch: the token-savior symbol cache and the Playwright MCP
+# session logs. Machine-local, rebuilt on demand, and large.
+.token-savior-cache.json
+.playwright-mcp/
+
+# Animation build output. build_anim.py regenerates a whole HyperFrames
+# project from anim_specs.py, the .excalidraw geometry and the _bg export,
+# so only those three are sources; the project dirs it writes carry the
+# rendered mp4s and the tool's own artifact cache (~39 MB).
+sdr/docs/anim/*-anim/
