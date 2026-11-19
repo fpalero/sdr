@@ -294,11 +294,14 @@ def _ms_choices(offered, current):
 with ui.sidebar(width=330, open="desktop"):
     _values = _tuning_initial["values"]
 
-    # Collapsible, and all open to begin with: the eight controls do not fit
-    # a laptop sidebar at once, and which of the four groups matters depends
-    # on what is being chased -- integration for a weak signal, the search
-    # for one at an unexpected Doppler.
-    with ui.accordion(id="tuning_sections", open=True, multiple=True):
+    # Collapsed to begin with. The seven controls do not fit a laptop sidebar
+    # at once, and most of the time none of them is what the page is being
+    # opened for: the plots are. Closed, the four group names are a short
+    # index of what can be changed, and the one group being chased --
+    # integration for a weak signal, the search for one at an unexpected
+    # Doppler -- is one click away. What is in force is in the header either
+    # way, so nothing has to be unfolded to read the receiver's state.
+    with ui.accordion(id="tuning_sections", open=False, multiple=True):
 
         with ui.accordion_panel("Integration"):
             # Every control carries a tooltip rather than a longer label:
@@ -464,40 +467,6 @@ def _apply_tuning():
         # left where it was put rather than snapped back, so what was asked
         # for stays visible next to the reason it was refused.
         tuning_error.set(str(e))
-
-
-with ui.layout_columns():
-    with ui.value_box():
-        "Front-end level (RMS)"
-
-        @render.text
-        def rms():
-            frame = iq_frame()
-            return "—" if frame is None else "%.3f" % frame["rms"]
-
-    with ui.value_box():
-        "Signal age"
-
-        @render.text
-        def iq_age():
-            return _age_label(_age(iq_frame()))
-
-    with ui.value_box():
-        "Satellites acquired"
-
-        @render.text
-        def sat_count():
-            record = scan()
-            if record is None:
-                return "—"
-            return str(len(record["sats"]))
-
-    with ui.value_box():
-        "Last scan"
-
-        @render.text
-        def scan_age():
-            return _age_label(_age(scan()))
 
 with ui.layout_columns(col_widths={"sm": 12, "md": 12, "lg": [6, 6, 6, 6]}):
     
