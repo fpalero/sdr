@@ -1,0 +1,139 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground, #0a0f1a);
+      color: var(--ink, #eaf0fb);
+      font-family: var(--font-display, Inter, sans-serif);
+    }
+    #s4-card {
+      position: absolute;
+      left: 110px;
+      top: 165px;
+      width: 1000px;
+      height: 747px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5);
+    }
+    #s4-card img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #s4-col {
+      position: absolute;
+      left: 1180px;
+      top: 250px;
+      width: 550px;
+    }
+    #s4-head {
+      font-size: 56px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+    }
+    .s4-key {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-top: 40px;
+      font-size: 30px;
+      font-weight: 500;
+    }
+    .s4-key span {
+      color: var(--muted, #9fb3d1);
+      font-size: 28px;
+      font-weight: 400;
+      display: block;
+      margin-top: 4px;
+    }
+    .s4-mark {
+      flex: 0 0 auto;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+    }
+    .s4-hollow {
+      border: 3px solid #9aa4b2;
+    }
+    .s4-solid {
+      background: var(--hot, #e03131);
+    }
+    #s4-foot {
+      margin-top: 52px;
+      font-family: var(--font-mono, "IBM Plex Mono", monospace);
+      font-size: 28px;
+      line-height: 1.5;
+      color: var(--accent, #4dabf7);
+    }
+  </style>
+
+  <div id="root" data-composition-id="s4-radar" data-width="1920" data-height="1080">
+    <div id="s4-card-clip" class="clip" data-start="0" data-duration="8" data-track-index="0">
+      <div id="s4-card">
+        <img src="assets/radar-tuned.png" alt="Sky plot of the satellites overhead" />
+      </div>
+    </div>
+    <div id="s4-col-clip" class="clip" data-start="0.5" data-duration="7.5" data-track-index="1">
+      <div id="s4-col">
+        <h2 id="s4-head">The sky, as the receiver sees it</h2>
+        <div class="s4-key" id="s4-key-1">
+          <i class="s4-mark s4-hollow"></i>
+          <div>
+            Predicted overhead
+            <span>computed from the almanac</span>
+          </div>
+        </div>
+        <div class="s4-key" id="s4-key-2">
+          <i class="s4-mark s4-solid"></i>
+          <div>
+            Acquired this scan
+            <span>found in the signal, just now</span>
+          </div>
+        </div>
+        <p id="s4-foot">elevation rings: 0° at the rim, 90° at the centre</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#s4-card",
+      { opacity: 0, x: -40 },
+      { opacity: 1, x: 0, duration: 0.7, ease: "power3.out" },
+      0,
+    );
+    tl.to("#s4-card", { scale: 1.03, duration: 7, ease: "none" }, 0.7);
+    tl.fromTo(
+      "#s4-head",
+      { opacity: 0, y: 26 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      0.5,
+    );
+    tl.fromTo(
+      "#s4-key-1",
+      { opacity: 0, x: 26 },
+      { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" },
+      1.3,
+    );
+    tl.fromTo(
+      "#s4-key-2",
+      { opacity: 0, x: 26 },
+      { opacity: 1, x: 0, duration: 0.5, ease: "power3.out" },
+      2.3,
+    );
+    tl.fromTo(
+      "#s4-foot",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "power2.out" },
+      3.3,
+    );
+    window.__timelines["s4-radar"] = tl;
+    tl.seek(0);
+  </script>
+</template>

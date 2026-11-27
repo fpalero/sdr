@@ -30,5 +30,5 @@ EXPOSE 5555 5556 5557
 
 # Runs as root: claiming the RTL-SDR on /dev/bus/usb needs write access to
 # the device node, which a plain unprivileged user does not have.
-ENTRYPOINT ["pixi", "run", "--locked", "python3", "-u", "src/run.py"]
+ENTRYPOINT ["pixi", "run", "--locked", "python3", "-u", "-m", "sdr.src.run"]
 CMD ["-c", "sources/config/signus.cfg"]

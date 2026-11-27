@@ -1,0 +1,131 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground, #0a0f1a);
+      color: var(--ink, #eaf0fb);
+      font-family: var(--font-display, Inter, sans-serif);
+    }
+    .s3-head {
+      position: absolute;
+      left: 200px;
+      top: 118px;
+      width: 1520px;
+    }
+    .s3-head h2 {
+      font-size: 58px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+    }
+    .s3-head p {
+      margin-top: 18px;
+      font-size: 29px;
+      font-weight: 400;
+      color: var(--muted, #9fb3d1);
+    }
+    .s3-card {
+      position: absolute;
+      top: 330px;
+      width: 760px;
+      height: 567px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.5);
+    }
+    .s3-card img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #s3-card-iq {
+      left: 200px;
+    }
+    #s3-card-psd {
+      left: 960px;
+    }
+    .s3-label {
+      position: absolute;
+      top: 918px;
+      width: 760px;
+      font-family: var(--font-mono, "IBM Plex Mono", monospace);
+      font-size: 28px;
+      letter-spacing: 0.02em;
+      color: var(--muted, #9fb3d1);
+    }
+    #s3-label-iq {
+      left: 200px;
+    }
+    #s3-label-psd {
+      left: 960px;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s3-signal" data-width="1920" data-height="1080">
+    <div id="s3-head-clip" class="clip" data-start="0" data-duration="7" data-track-index="0">
+      <div class="s3-head">
+        <h2 id="s3-head-text">First, what the antenna actually hears</h2>
+        <p id="s3-sub-text">Noise. Every satellite in the sky is already inside it, below it.</p>
+      </div>
+    </div>
+    <div id="s3-iq-clip" class="clip" data-start="0.7" data-duration="6.3" data-track-index="1">
+      <div class="s3-card" id="s3-card-iq">
+        <img src="assets/iq.png" alt="In-phase and quadrature samples over one millisecond" />
+      </div>
+      <div class="s3-label" id="s3-label-iq">I/Q — one millisecond of samples</div>
+    </div>
+    <div id="s3-psd-clip" class="clip" data-start="1.1" data-duration="5.9" data-track-index="2">
+      <div class="s3-card" id="s3-card-psd">
+        <img src="assets/psd.png" alt="Power spectral density around the L1 carrier" />
+      </div>
+      <div class="s3-label" id="s3-label-psd">Power — ±1 MHz either side of L1</div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#s3-head-text",
+      { opacity: 0, y: 26 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      0.1,
+    );
+    tl.fromTo(
+      "#s3-sub-text",
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" },
+      0.45,
+    );
+    tl.fromTo(
+      "#s3-card-iq",
+      { opacity: 0, y: 40 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      0.7,
+    );
+    tl.fromTo(
+      "#s3-label-iq",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power2.out" },
+      1.05,
+    );
+    tl.fromTo(
+      "#s3-card-psd",
+      { opacity: 0, y: 40 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      1.1,
+    );
+    tl.fromTo(
+      "#s3-label-psd",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power2.out" },
+      1.45,
+    );
+    // A shared drift keeps the pair alive through the hold.
+    tl.to("#s3-card-iq, #s3-card-psd", { y: -12, duration: 4.6, ease: "none" }, 1.9);
+    window.__timelines["s3-signal"] = tl;
+    tl.seek(0);
+  </script>
+</template>

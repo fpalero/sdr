@@ -59,8 +59,19 @@ def read_config(cfg_file):
 
 def load_config(config_path):
     """Load the configuration from the specified file."""
+    
     try:
         config = read_config(config_path)
+        
+        # GPS L1 carrier.
+        CENTER_FREQ_HZ = 1575.42e6
+    
+        # Seconds of signal in each block the capture stage publishes. A scan
+        # integrates over one block, so this is the ceiling on the dwell: named
+        # rather than left inline because the tuning store has to know it to refuse a
+        # dwell that would not fit, and a receiver that accepted one would go quiet
+        # instead of reporting the problem.
+        CAPTURE_BLOCK_S = 0.25
         
         #CAPTURE_RATE_HZ = 2.048e6
         # No hay resampling: la tasa de proceso es la de captura. A 2.048 MSps caben
@@ -80,6 +91,8 @@ def load_config(config_path):
     
         params = {}
         
+        params["CENTER-FREQ-HZ"] = CENTER_FREQ_HZ
+        params["CAPTURE-BLOCK-S"] = CAPTURE_BLOCK_S
         # PRNs reducidos para iterar rápido; restaurar range(1, 33) para un barrido completo
         params["GPS"] =  list(range(1, 32))
         params["GPS-GP-DATA-OUT"] = "./sources/celestrack/gps_data.txt"
@@ -88,8 +101,9 @@ def load_config(config_path):
         # straight on these entries. Left as strings, "10" * 2048 silently
         # builds a 4096-character string instead of a sample count, and the
         # receiver dies on the first block it captures.
-        params["CAPTURE-RATE-HZ"] = 2.048e6
+        params["CAPTURE-RATE-HZ"] = float(config["RAW_FS_HZ"])
         params["RAW-FS-HZ"] = float(config["RAW_FS_HZ"])
+        
         params["COH-TIME-S"] = float(config["ACQ_GPS_COH_TIME_S"])
         params["N-NONCOH"] = int(config["ACQ_GPS_N_NONCOH"])             # Dwell de 100 ms: ~+3.5 dB sobre 20 (5*log10(N))
 
@@ -121,6 +135,9 @@ def load_config(config_path):
         return params
     except FileNotFoundError as e:
         logger.error(f"Configuration file not found: {e}")
+        sys.exit(1)
+    except KeyError as e:
+        logger.error(f"Configuration file is missing the parameter {e}")
         sys.exit(1)
     except ValueError as e:
         logger.error(f"Error reading configuration file: {e}")

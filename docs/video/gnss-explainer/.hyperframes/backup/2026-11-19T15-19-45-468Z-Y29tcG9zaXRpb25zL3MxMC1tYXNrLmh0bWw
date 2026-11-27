@@ -1,0 +1,127 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground, #0a0f1a);
+      color: var(--ink, #eaf0fb);
+      font-family: var(--font-display, Inter, sans-serif);
+    }
+    #s10-card {
+      position: absolute;
+      left: 150px;
+      top: 200px;
+      width: 900px;
+      height: 672px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5);
+    }
+    #s10-card img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    /* The 30° ring of the sky plot, traced at the card's 1.197x scale: the
+       plot centre lands at (608, 551) and the ring radius at 168 px. */
+    #s10-ring {
+      position: absolute;
+      left: 440px;
+      top: 383px;
+      width: 336px;
+      height: 336px;
+      border: 4px dashed var(--hot, #e03131);
+      border-radius: 50%;
+    }
+    #s10-col {
+      position: absolute;
+      left: 1130px;
+      top: 280px;
+      width: 620px;
+    }
+    #s10-head {
+      font-size: 54px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    #s10-sub {
+      margin-top: 28px;
+      font-size: 29px;
+      line-height: 1.45;
+      color: var(--muted, #9fb3d1);
+    }
+    #s10-note {
+      margin-top: 44px;
+      padding-left: 22px;
+      border-left: 3px solid var(--hot, #e03131);
+      font-family: var(--font-mono, "IBM Plex Mono", monospace);
+      font-size: 28px;
+      line-height: 1.6;
+    }
+  </style>
+
+  <div data-hf-id="hf-cwp0" id="root" data-composition-id="s10-mask" data-width="1920" data-height="1080">
+    <div data-hf-id="hf-vrku" id="s10-card-clip" class="clip" data-start="0" data-duration="8" data-track-index="0">
+      <div data-hf-id="hf-ksve" id="s10-card">
+        <img data-hf-id="hf-7pqd" src="assets/radar-mask30.png" alt="The sky plot with a 30 degree elevation mask">
+      </div>
+    </div>
+    <div data-hf-id="hf-6knc" id="s10-ring-clip" class="clip" data-start="1.4" data-duration="6.6" data-track-index="1" data-layout-allow-occlusion="">
+      <div data-hf-id="hf-0zi6" id="s10-ring"></div>
+    </div>
+    <div data-hf-id="hf-mn97" id="s10-col-clip" class="clip" data-start="0.4" data-duration="7.6" data-track-index="2">
+      <div data-hf-id="hf-tngm" id="s10-col">
+        <h2 data-hf-id="hf-xwmb" id="s10-head">Or tell it to ignore the low sky</h2>
+        <p data-hf-id="hf-hy33" id="s10-sub">
+          The elevation mask shades out everything under 30°, and the receiver stops searching
+          there.
+        </p>
+        <p data-hf-id="hf-3jkk" id="s10-note">
+          drops the signals that travel<br data-hf-id="hf-x5px">furthest through the atmosphere<br data-hf-id="hf-rsrt">— and shortens
+          every scan
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+gsap.set("#s10-ring", { x: -9, y: 10 });
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#s10-card",
+      { opacity: 0, x: -36 },
+      { opacity: 1, x: 0, duration: 0.7, ease: "power3.out" },
+      0,
+    );
+    tl.fromTo(
+      "#s10-head",
+      { opacity: 0, y: 26 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      0.4,
+    );
+    tl.fromTo(
+      "#s10-sub",
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" },
+      0.9,
+    );
+    tl.fromTo(
+      "#s10-ring",
+      { opacity: 0, scale: 1.18 },
+      { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" },
+      1.4,
+    );
+    tl.fromTo(
+      "#s10-note",
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" },
+      2.6,
+    );
+    tl.to("#s10-col", { y: -18, duration: 5, ease: "none" }, 3.0);
+    window.__timelines["s10-mask"] = tl;
+    tl.seek(0);
+  </script>
+</template>

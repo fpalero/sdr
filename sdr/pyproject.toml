@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "sdr_backend"
+version = "0.1.0"
+description = "SDR Backend"
+requires-python = ">=3.10"
+
+[project.scripts]
+# Creates the `sdr-backend` terminal command -> calls main() in src/run.py
+sdr-backend = "sdr_backend.run:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = "sdr_backend"

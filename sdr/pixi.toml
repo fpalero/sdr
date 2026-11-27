@@ -1,12 +1,23 @@
 [workspace]
 authors = ["Claude AI <claude@anthropic.com>"]
-channels = ["conda-forge"]
 name = "sdr"
 platforms = ["linux-64"]
 version = "0.1.0"
+preview = ["pixi-build"] 
+channels = ["conda-forge"]
+
+[package.build]
+backend = { name = "pixi-build-python", version = "*" }
+
+
+[package]
+name = "sdr_backend"
+version = "0.1.0"
+
 
 [tasks]
-main = "python3 -u src/run.py"
+main = "python3 -u -m sdr.src.run"
+compile-all = "python3 -m compileall -q src"
 
 [activation.env]
 # Make the `sdr` package importable: the repo root is the package, so its
@@ -25,6 +36,7 @@ ptpython = ">=3.0.32,<4"
 fastapi = ">=0.115,<1"
 uvicorn = ">=0.34,<1"
 pytest = ">=8.3,<9"
+pydantic = ">=2.14.4,<3"
 
 [pypi-dependencies]
 # pyrtlsdr >= 0.4 binds rtlsdr_set_dithering at import time, which only the
@@ -37,3 +49,16 @@ skyfield = ">=1.55, <2"
 geocoder = ">=1.38.1, <2"
 requests = "*"
 websockets = ">=17.4, <18"
+
+[package.run-dependencies]
+python = ">=3.10"
+matplotlib = ">=3.11.2,<4"
+gnss-sdr = ">=0.0.21,<0.0.22"
+pyzmq = ">=27.3.0,<28"
+fastapi = ">=0.115,<1"
+uvicorn = ">=0.34,<1"
+pydantic = ">=2.14.4,<3"
+
+
+[package.host-dependencies]
+hatchling = "*"

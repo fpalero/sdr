@@ -1,28 +1,22 @@
 from datetime import datetime
+from importlib.resources import files
 import sys
 
 import numpy as np
 import pytz
 import zmq
 
-from sdr.src.acq.acq import acquire_prn, estimate_noise_variance
-from sdr.src.capture.capture_signal import start_capture_rtlsdr, stop_capture_rtlsdr
-from sdr.src.codes.gps_code import compute_gps_ca_code, get_local_code
+from .acq.acq import acquire_prn, estimate_noise_variance
+from .services.capture.capture_signal import CAPTURE_ERROR
+from .codes.gps_code import compute_gps_ca_code, get_local_code
+from .services.signal_process.signal_process import PROCESSING_ERROR
+from .services.streams.streams import create_subscriber, QueueType
 
-# GPS L1 carrier.
-CENTER_FREQ_HZ = 1575.42e6
-
-# Seconds of signal in each block the capture stage publishes. A scan
-# integrates over one block, so this is the ceiling on the dwell: named
-# rather than left inline because the tuning store has to know it to refuse a
-# dwell that would not fit, and a receiver that accepted one would go quiet
-# instead of reporting the problem.
-CAPTURE_BLOCK_S = 0.25
 
 
 def capture_block_samples(params):
     """Samples in one published block: all a single scan has to work with."""
-    return int(params["CAPTURE-RATE-HZ"] * CAPTURE_BLOCK_S)
+    return int(params["CAPTURE-RATE-HZ"] * params["CAPTURE-BLOCK-S"])
 
 
 def processing(timeout: int, params: dict, visible, tuning):
@@ -49,19 +43,16 @@ def processing(timeout: int, params: dict, visible, tuning):
 
     Yields:
         scan: dict with the scan timestamp and the satellites acquired
-              ("sats", empty when the scan detected nothing).
+                ("sats", empty when the scan detected nothing).
     """
-    capture_thread = start_capture_rtlsdr(freq=CENTER_FREQ_HZ, rate=params["CAPTURE-RATE-HZ"], gain="49.6", duration=CAPTURE_BLOCK_S, bias_t=False, visible=visible)
+
+    # Read from the package, not the working directory, so the banner is
+    # there wherever the installed command is run from. Read before the
+    # socket exists, so a failure here leaves nothing to clean up.
+    print(files(__package__).joinpath("assets/intro.txt").read_text(), end="")
 
     context = zmq.Context()
-    socket = context.socket(zmq.SUB)
-    socket.setsockopt(zmq.CONFLATE, 1)
-    socket.setsockopt(zmq.SUBSCRIBE, b"")
-    socket.connect("tcp://localhost:5555")
-
-    with open("./sources/ascii/intro.txt", "r") as f:
-        for line in f:
-            print(line, end="")
+    subscriber = create_subscriber(context, QueueType.SIGNAL)
 
     fs_hz = float(params["RAW-FS-HZ"])
     chip_rate_hz = float(params["CHIP-RATE-HZ"])
@@ -92,17 +83,25 @@ def processing(timeout: int, params: dict, visible, tuning):
         return local_codes[prn]
 
     try:
-        RUN = True
         end_time = datetime.now().timestamp() + timeout if timeout > 0 else float('inf')
         
-        while RUN:
-            if not socket.poll(500):
-                if not capture_thread.is_alive():
-                    print("ERROR: capture thread stopped", file=sys.stderr)
-                    return
+        while True:
+            # Checked on every pass, not after a scan: with the capture
+            # stage dead no block ever arrives, and a timeout or a failure
+            # that waited for one would never be seen. The stage has already
+            # printed what went wrong; this is what stops the run.
+            failures = CAPTURE_ERROR + PROCESSING_ERROR
+            if failures:
+                raise RuntimeError("signal stage failed: %s" % "; ".join(failures))
+
+            if datetime.now().timestamp() > end_time:
+                print("INFO: timeout reached, stopping acquisition.", file=sys.stderr)
+                break
+
+            if not subscriber.poll(500):
                 continue
 
-            raw = socket.recv()
+            raw = subscriber.recv()
             samples = np.frombuffer(raw, dtype=np.complex64)
 
             # Read once per scan, and the one place the tunable parameters
@@ -163,18 +162,13 @@ def processing(timeout: int, params: dict, visible, tuning):
                 "t": ts,
                 "time_utc": datetime.fromtimestamp(ts, tz=pytz.UTC).isoformat(),
                 "fs_hz": float(params["RAW-FS-HZ"]),
-                "f_center_hz": CENTER_FREQ_HZ,
+                "f_center_hz": params["CENTER-FREQ-HZ"],
                 "noise_var": float(noise_variance),
                 "sats": sats,
             }
 
-            if datetime.now().timestamp() > end_time:
-                print("INFO: timeout reached, stopping acquisition.", file=sys.stderr)
-                break
-
     except KeyboardInterrupt:
         print("Stopping capture...", file=sys.stderr)
     finally:
-        stop_capture_rtlsdr()
-        socket.close(linger=0)
+        subscriber.close(linger=0)
         context.term()

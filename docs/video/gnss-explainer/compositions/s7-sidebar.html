@@ -1,0 +1,149 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground, #0a0f1a);
+      color: var(--ink, #eaf0fb);
+      font-family: var(--font-display, Inter, sans-serif);
+    }
+    /* The sidebar screenshot is 330 px wide; the card shows its top 275 px at
+       2x, which is exactly the four collapsed group names. */
+    #s7-card {
+      position: absolute;
+      left: 190px;
+      top: 265px;
+      width: 660px;
+      height: 550px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5);
+    }
+    #s7-card img {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 660px;
+      height: auto;
+    }
+    .s7-row {
+      position: absolute;
+      left: 190px;
+      width: 660px;
+      height: 76px;
+      border-left: 4px solid var(--accent, #4dabf7);
+      background: rgba(77, 171, 247, 0.14);
+    }
+    #s7-row-1 {
+      top: 377px;
+    }
+    #s7-row-2 {
+      top: 483px;
+    }
+    #s7-row-3 {
+      top: 587px;
+    }
+    #s7-row-4 {
+      top: 693px;
+    }
+    #s7-col {
+      position: absolute;
+      left: 950px;
+      top: 300px;
+      width: 780px;
+    }
+    #s7-head {
+      font-size: 56px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+    }
+    #s7-sub {
+      margin-top: 28px;
+      font-size: 30px;
+      line-height: 1.45;
+      color: var(--muted, #9fb3d1);
+    }
+    #s7-note {
+      margin-top: 46px;
+      padding: 24px 28px;
+      border-radius: 12px;
+      background: rgba(77, 171, 247, 0.12);
+      border-left: 4px solid var(--accent, #4dabf7);
+      font-size: 29px;
+      line-height: 1.45;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s7-sidebar" data-width="1920" data-height="1080">
+    <div id="s7-card-clip" class="clip" data-start="0" data-duration="8" data-track-index="0">
+      <div id="s7-card" data-layout-allow-overflow>
+        <img src="assets/sidebar-closed.png" alt="The sidebar, its four groups collapsed" />
+      </div>
+    </div>
+    <div
+      id="s7-rows-clip"
+      class="clip"
+      data-start="1.8"
+      data-duration="6.2"
+      data-track-index="1"
+      data-layout-allow-occlusion
+    >
+      <div class="s7-row" id="s7-row-1"></div>
+      <div class="s7-row" id="s7-row-2"></div>
+      <div class="s7-row" id="s7-row-3"></div>
+      <div class="s7-row" id="s7-row-4"></div>
+    </div>
+    <div id="s7-col-clip" class="clip" data-start="0.4" data-duration="7.6" data-track-index="2">
+      <div id="s7-col">
+        <h2 id="s7-head">Seven controls, in four groups</h2>
+        <p id="s7-sub">
+          Closed, the group names are the index: integration for a weak signal, the search for one
+          at an unexpected Doppler.
+        </p>
+        <p id="s7-note">No Apply button — a change is sent and lands on the next scan.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#s7-card",
+      { opacity: 0, x: -36 },
+      { opacity: 1, x: 0, duration: 0.7, ease: "power3.out" },
+      0,
+    );
+    tl.fromTo(
+      "#s7-head",
+      { opacity: 0, y: 26 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      0.4,
+    );
+    tl.fromTo(
+      "#s7-sub",
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" },
+      0.8,
+    );
+    // Each group lights in turn, in the order they sit in the sidebar.
+    ["#s7-row-1", "#s7-row-2", "#s7-row-3", "#s7-row-4"].forEach(function (sel, i) {
+      tl.fromTo(
+        sel,
+        { opacity: 0, scaleX: 0.94 },
+        { opacity: 1, scaleX: 1, duration: 0.35, ease: "power3.out", transformOrigin: "left center" },
+        1.8 + i * 0.4,
+      );
+    });
+    tl.fromTo(
+      "#s7-note",
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" },
+      3.6,
+    );
+    tl.to("#s7-col", { y: -18, duration: 4.1, ease: "none" }, 3.9);
+    window.__timelines["s7-sidebar"] = tl;
+    tl.seek(0);
+  </script>
+</template>

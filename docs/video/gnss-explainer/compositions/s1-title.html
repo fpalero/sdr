@@ -1,0 +1,83 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground, #0a0f1a);
+      color: var(--ink, #eaf0fb);
+      font-family: var(--font-display, Inter, sans-serif);
+    }
+    #s1-block {
+      position: absolute;
+      left: 192px;
+      top: 360px;
+      width: 1400px;
+    }
+    #s1-kicker {
+      font-family: var(--font-mono, "IBM Plex Mono", monospace);
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent, #4dabf7);
+    }
+    #s1-head {
+      margin-top: 28px;
+      font-size: 78px;
+      font-weight: 600;
+      line-height: 1.06;
+      letter-spacing: -0.025em;
+    }
+    #s1-sub {
+      margin-top: 26px;
+      font-size: 32px;
+      font-weight: 400;
+      line-height: 1.4;
+      color: var(--muted, #9fb3d1);
+    }
+    #s1-rule {
+      position: absolute;
+      left: 192px;
+      top: 320px;
+      width: 220px;
+      height: 3px;
+      background: var(--hot, #e03131);
+      transform-origin: left center;
+    }
+  </style>
+
+  <div data-hf-id="hf-h1tw" id="root" data-composition-id="s1-title" data-width="1920" data-height="1080">
+    <div data-hf-id="hf-blcb" id="s1-rule-clip" class="clip" data-start="0" data-duration="5" data-track-index="0">
+      <div data-hf-id="hf-7r4g" id="s1-rule"></div>
+    </div>
+    <div data-hf-id="hf-a3bc" id="s1-text" class="clip" data-start="0" data-duration="5" data-track-index="1">
+      <div data-hf-id="hf-qk49" id="s1-block">
+        <div data-hf-id="hf-nznp" id="s1-kicker">GPS L1 · 1575.42 MHz · live</div>
+        <h1 data-hf-id="hf-2oa0" id="s1-head">A GPS receiver with Python</h1>
+        <p data-hf-id="hf-2cbk" id="s1-sub">Software-defined acquisition, with pysdrlib, skyfieldlib and python</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Frame 0 is the thumbnail, so the kicker and the headline are already
+    // on screen: only the rule, the sub-line and a slow settle move.
+    tl.fromTo("#s1-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "power3.out" }, 0);
+    tl.fromTo(
+      "#s1-head",
+      { opacity: 1, scale: 1.012, transformOrigin: "left top" },
+      { opacity: 1, scale: 1, duration: 1.1, ease: "power3.out" },
+      0,
+    );
+    tl.fromTo(
+      "#s1-sub",
+      { opacity: 0, y: 22 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      0.75,
+    );
+    tl.to("#s1-block", { y: -16, duration: 3.2, ease: "none" }, 1.6);
+    window.__timelines["s1-title"] = tl;
+    tl.seek(0);
+  </script>
+</template>

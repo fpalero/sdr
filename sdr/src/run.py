@@ -5,13 +5,16 @@ import logging
 
 import zmq
 
-from sdr.src.config.config import load_config
-from sdr.src.config.tuning import ReceiverTuning
-from sdr.src.logs.logger import auto_decorate_my_code_only, configure
-from sdr.src.process import capture_block_samples, processing
-from sdr.src.satdat.visible import track_visible_satellites
-from sdr.src.server.control import CONTROL_PORT, start_control_api
-from sdr.src.server.streams import publish_scan, scan_publisher
+from .services.capture.capture_signal import start_capture_rtlsdr, stop_capture_rtlsdr
+from .services.signal_process.signal_process import start_processing_signal, stop_processing_signal
+
+from .api.control import CONTROL_PORT, start_control_api
+from .config.config import load_config
+from .config.tuning import ReceiverTuning
+from .logs.logger import auto_decorate_my_code_only, configure
+from .process import capture_block_samples, processing
+from .satdat.visible import VisibleSatellites, track_visible_satellites
+from .services.streams.streams import create_publisher, QueueType
 
 logger = logging.getLogger(__name__)
 
@@ -81,19 +84,24 @@ def main():
     # Takes the store as well as the period: the elevation mask can change
     # while it runs, the refresh rate cannot.
     visible = track_visible_satellites(params["GPS-GP-DATA-OUT"], tuning,
-                                       period_s=params["REFRESH-PERIOD-S"])
+                                    period_s=params["REFRESH-PERIOD-S"])
     try:
         _run(timeout=args.timeout, params=params, visible=visible, tuning=tuning)
     finally:
         visible.stop()
 
 
-def _run(timeout: int, params: dict, visible, tuning):
+def _run(timeout: int, params: dict, visible: VisibleSatellites, tuning):
     """Drive the acquisition loop, reporting and publishing every scan."""
     context = zmq.Context()
-    socket = scan_publisher(context)
+    publisher = create_publisher(context, QueueType.SCAN)
 
     try:
+        
+        start_processing_signal(fs_hz=params["CAPTURE-RATE-HZ"], f_center_hz=params["CENTER-FREQ-HZ"], visible_sats=visible)
+        
+        start_capture_rtlsdr(freq=params["CENTER-FREQ-HZ"], rate=params["CAPTURE-RATE-HZ"], gain="49.6", duration=params["CAPTURE-BLOCK-S"], bias_t=False, visible=visible)
+        
         # closing() so that the generator's teardown (stopping the capture,
         # releasing its sockets) still runs if this loop exits early.
         with contextlib.closing(processing(timeout=timeout, params=params, visible=visible, tuning=tuning)) as scans:
@@ -104,9 +112,11 @@ def _run(timeout: int, params: dict, visible, tuning):
                         scan["time_utc"], sat["sat"], sat["doppler_hz"],
                         sat["code_delay_chips"], sat["cn0_dbhz"], sat["margin"])
 
-                publish_scan(socket, scan)
+                publisher.send_json(scan)
     finally:
-        socket.close(linger=0)
+        publisher.close(linger=0)
+        stop_capture_rtlsdr()
+        stop_processing_signal()
         context.term()
 
 

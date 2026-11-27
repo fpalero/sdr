@@ -1,0 +1,73 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground, #0a0f1a);
+      color: var(--ink, #eaf0fb);
+      font-family: var(--font-display, Inter, sans-serif);
+    }
+    /* The header strip the dashboard keeps across the top: what the receiver
+       has in force, which is not the same as where the sliders were left. */
+    #s11-strip {
+      position: absolute;
+      left: 360px;
+      top: 372px;
+      width: 1200px;
+      height: 82px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+    }
+    #s11-strip img {
+      position: absolute;
+      left: -2600px;
+      top: -6px;
+      width: 3810px;
+      height: auto;
+    }
+    #s11-line {
+      position: absolute;
+      left: 192px;
+      top: 520px;
+      width: 1536px;
+      text-align: center;
+      font-size: 62px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    #s11-sub {
+      position: absolute;
+      left: 192px;
+      top: 640px;
+      width: 1536px;
+      text-align: center;
+      font-size: 28px;
+      color: var(--muted, #9fb3d1);
+    }
+  </style>
+
+  <div data-hf-id="hf-rt9r" id="root" data-composition-id="s11-close" data-width="1920" data-height="1080">
+    <div data-hf-id="hf-w7j1" id="s11-strip-clip" class="clip" data-start="0" data-duration="6" data-track-index="0">
+      
+    </div>
+    <div data-hf-id="hf-iqc0" id="s11-text-clip" class="clip" data-start="0.5" data-duration="5.5" data-track-index="1">
+      <p data-hf-id="hf-lphl" id="s11-line">GNSS SDR Receiver</p>
+      
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+        tl.fromTo(
+      "#s11-line",
+      { opacity: 0, y: 26, filter: "blur(8px)" },
+      { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.7, ease: "power3.out" },
+      0.5,
+    );
+            window.__timelines["s11-close"] = tl;
+    tl.seek(0);
+  </script>
+</template>

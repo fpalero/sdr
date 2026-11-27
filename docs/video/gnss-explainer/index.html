@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      /* Palette taken from the dashboard itself: the plots' red for an
+         acquired satellite, the sliders' blue for a control, on a dark
+         ground so the white screenshots read as lit panels. */
+      :root {
+        --ground: #0a0f1a;
+        --ink: #eaf0fb;
+        --muted: #9fb3d1;
+        --accent: #4dabf7;
+        --hot: #e03131;
+        --font-display: Inter, sans-serif;
+        --font-mono: "IBM Plex Mono", monospace;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      #root {
+        width: 100%;
+        height: 100%;
+        font-family: var(--font-display);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="80"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div
+        id="s1-title"
+        data-composition-id="s1-title"
+        data-composition-src="compositions/s1-title.html"
+        data-start="0"
+        data-duration="5"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="s2-overview"
+        data-composition-id="s2-overview"
+        data-composition-src="compositions/s2-overview.html"
+        data-start="5"
+        data-duration="8"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="s3-signal"
+        data-composition-id="s3-signal"
+        data-composition-src="compositions/s3-signal.html"
+        data-start="13"
+        data-duration="7"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="s4-radar"
+        data-composition-id="s4-radar"
+        data-composition-src="compositions/s4-radar.html"
+        data-start="20"
+        data-duration="8"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="s5-table"
+        data-composition-id="s5-table"
+        data-composition-src="compositions/s5-table.html"
+        data-start="28"
+        data-duration="7"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="s6-empty"
+        data-composition-id="s6-empty"
+        data-composition-src="compositions/s6-empty.html"
+        data-start="35"
+        data-duration="7"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="s7-sidebar"
+        data-composition-id="s7-sidebar"
+        data-composition-src="compositions/s7-sidebar.html"
+        data-start="42"
+        data-duration="8"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="s8-dwell"
+        data-composition-id="s8-dwell"
+        data-composition-src="compositions/s8-dwell.html"
+        data-start="50"
+        data-duration="8"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="s9-limit"
+        data-composition-id="s9-limit"
+        data-composition-src="compositions/s9-limit.html"
+        data-start="58"
+        data-duration="8"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="s10-mask"
+        data-composition-id="s10-mask"
+        data-composition-src="compositions/s10-mask.html"
+        data-start="66"
+        data-duration="8"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+      <div
+        id="s11-close"
+        data-composition-id="s11-close"
+        data-composition-src="compositions/s11-close.html"
+        data-start="74"
+        data-duration="6"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      // The root only mounts scenes; each scene drives its own timeline.
+      const tl = gsap.timeline({ paused: true });
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

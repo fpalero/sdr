@@ -1,6 +1,6 @@
 import numpy as np
 
-from sdr.src.codes.resample import resample_code
+from .resample import resample_code
 
 # GPS L1 C/A code: 1023 chips at 1.023 MHz (period of 1 ms)
 GPS_CA_CODE_CHIPS = 1023

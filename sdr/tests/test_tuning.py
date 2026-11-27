@@ -23,7 +23,7 @@ sys.path.insert(0, str(_REPO / "sdr_ui"))
 
 from sdr.src.config.tuning import (MAX_DOPPLER_BINS, ReceiverTuning,
                                    coherent_samples, doppler_bins, dwell_s)
-from sdr.src.server.control import start_control_api
+from sdr.src.api.control import start_control_api
 
 FS_HZ = 2.048e6
 

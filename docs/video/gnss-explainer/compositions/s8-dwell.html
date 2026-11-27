@@ -1,0 +1,162 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground, #0a0f1a);
+      color: var(--ink, #eaf0fb);
+      font-family: var(--font-display, Inter, sans-serif);
+    }
+    #s8-head {
+      position: absolute;
+      left: 160px;
+      top: 118px;
+      width: 1570px;
+      font-size: 56px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+    }
+    #s8-sub {
+      position: absolute;
+      left: 160px;
+      top: 196px;
+      width: 1570px;
+      font-size: 29px;
+      color: var(--muted, #9fb3d1);
+    }
+    /* Both sidebar frames are cropped to the Integration group at 2.2x: the
+       source rows from y=50 to y=300 of a 330 px wide screenshot. */
+    #s8-control {
+      position: absolute;
+      left: 160px;
+      top: 300px;
+      width: 726px;
+      height: 550px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5);
+    }
+    #s8-control img {
+      position: absolute;
+      left: 0;
+      top: -110px;
+      width: 726px;
+      height: auto;
+    }
+    #s8-sky {
+      position: absolute;
+      left: 1030px;
+      top: 300px;
+      width: 700px;
+      height: 522px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5);
+    }
+    #s8-sky img {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    /* The "after" frame of each pair waits underneath at zero opacity. */
+    #s8-control-b,
+    #s8-sky-b {
+      opacity: 0;
+    }
+    #s8-foot {
+      position: absolute;
+      left: 192px;
+      top: 898px;
+      width: 1536px;
+      text-align: center;
+      font-family: var(--font-mono, "IBM Plex Mono", monospace);
+      font-size: 32px;
+      letter-spacing: 0.02em;
+    }
+    #s8-foot b {
+      color: var(--hot, #e03131);
+      font-weight: 600;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s8-dwell" data-width="1920" data-height="1080">
+    <div id="s8-text-clip" class="clip" data-start="0" data-duration="8" data-track-index="0">
+      <h2 id="s8-head">Give the scan more time to listen</h2>
+      <p id="s8-sub">
+        Forty non-coherent sums: each block's magnitude adds to the last, and the weak ones climb
+        out of the noise.
+      </p>
+    </div>
+    <div id="s8-control-clip" class="clip" data-start="0.4" data-duration="7.6" data-track-index="1">
+      <div id="s8-control" data-layout-allow-overflow>
+        <img id="s8-control-a" src="assets/sidebar-weak.png" alt="Non-coherent sums set to 1" />
+        <img id="s8-control-b" src="assets/sidebar-tuned.png" alt="Non-coherent sums set to 40" />
+      </div>
+    </div>
+    <div id="s8-sky-clip" class="clip" data-start="0.7" data-duration="7.3" data-track-index="2">
+      <div id="s8-sky">
+        <img id="s8-sky-a" src="assets/radar-weak.png" alt="The sky with nothing acquired" />
+        <img id="s8-sky-b" src="assets/radar-tuned.png" alt="The sky with five satellites acquired" />
+      </div>
+    </div>
+    <div id="s8-foot-clip" class="clip" data-start="2.9" data-duration="5.1" data-track-index="3">
+      <p id="s8-foot">1 ms → 40 ms dwell &nbsp;·&nbsp; <b>0 → 5 satellites acquired</b></p>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#s8-head",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      0,
+    );
+    tl.fromTo(
+      "#s8-sub",
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" },
+      0.3,
+    );
+    tl.fromTo(
+      "#s8-control",
+      { opacity: 0, y: 34 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      0.4,
+    );
+    tl.fromTo(
+      "#s8-sky",
+      { opacity: 0, y: 34 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      0.7,
+    );
+    // The control moves first, the sky answers a beat later.
+    tl.fromTo(
+      "#s8-control-b",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.45, ease: "power2.inOut", immediateRender: false },
+      1.7,
+    );
+    tl.fromTo(
+      "#s8-sky-b",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.5, ease: "power2.inOut", immediateRender: false },
+      2.5,
+    );
+    tl.fromTo(
+      "#s8-foot",
+      { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" },
+      2.9,
+    );
+    tl.to("#s8-control, #s8-sky", { y: -16, duration: 4.7, ease: "none" }, 3.3);
+    window.__timelines["s8-dwell"] = tl;
+    tl.seek(0);
+  </script>
+</template>

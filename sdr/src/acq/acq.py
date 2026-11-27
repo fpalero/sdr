@@ -28,49 +28,7 @@
 import numpy as np
 from scipy.special import gammainccinv
 
-from sdr.src.codes.galileo_code import GAL_E1_CHIP_RATE_HZ, GAL_E1_CODE_CHIPS, compute_gal_e1_boc_code
-from sdr.src.codes.gps_code import GPS_CA_CHIP_RATE_HZ, GPS_CA_CODE_CHIPS, compute_gps_ca_code
-
-# PRNs searched for each constellation
-ACQ_PRNS = {}
-ACQ_PRNS["GPS"] = list(range(1, 33))
-ACQ_PRNS["GAL"] = list(range(1, 37))
-
-# Letter of the constellation in the satellite labels (G12, E07...)
-CONST_LETTER = {"GPS": "G", "GAL": "E"}
-
-
-def resample_code(code, n_samples, fs_hz, chip_rate_hz, code_phase_chips):
-    """
-    Sample a periodic code at the receiver sampling frequency.
-
-    Parameters:
-        code: array of code chips (+1/-1), one value per chip
-        n_samples: number of samples of the resampled code
-        fs_hz: sampling frequency [Hz]
-        chip_rate_hz: chip rate of the code [Hz]
-        code_phase_chips: code phase of the first sample [chips]
-
-    Returns:
-        resampled_code: array of n_samples values (+1/-1)
-    """
-    code = np.asarray(code)
-    n_code = len(code)
-
-    # Step 1: Sampling instants of the output samples [s]
-    k = np.arange(n_samples)
-    t = k / fs_hz
-
-    # Step 2: Code phase of every sample [chips]
-    phase_chips = code_phase_chips + chip_rate_hz * t
-
-    # Step 3: Index of the chip of every sample, wrapped modulo the code length
-    chip_idx = np.floor(phase_chips).astype(np.int64) % n_code
-
-    # Step 4: Value of the chip of every sample
-    resampled_code = code[chip_idx]
-
-    return resampled_code
+from ..codes.resample import resample_code
 
 
 def compute_doppler_grid(max_offset_hz, step_hz):
@@ -173,10 +131,10 @@ def estimate_noise_variance(samples, carrier_freq_hz, fs_hz, replica_rate_hz):
         noise_variance: noise variance of the correlation per I/Q component
     """
     # Step 1: Random bipolar code (+1/-1), with a fixed seed so that every
-    #         call uses the same code (np.random.seed(0))
+    #         call uses the same code (a generator seeded with 0, local so the
+    #         process-wide numpy generator is left alone)
     n_chips = np.round(len(samples)*replica_rate_hz/fs_hz)
-    np.random.seed(0)
-    chips = np.random.randint(0, 2, size=int(n_chips))
+    chips = np.random.default_rng(0).integers(0, 2, size=int(n_chips))
     code = 1 - 2 * chips
 
     # Step 2: Random code sampled at the sampling frequency
@@ -251,7 +209,7 @@ def compute_peak_estimates(search_space, doppler_grid_hz, params, fs_hz):
     # The code period starts at sample DELAY-INDEX: the first sample is
     # DELAY-INDEX samples before the start of the code, so its code phase
     # is CODE-CHIPS minus those samples in chips
-    peak["CODE-DELAY-CHIPS"] = params["CODE-CHIPS"] - peak["DELAY-INDEX"] * params["CHIP-RATE-HZ"] / fs_hz
+    peak["CODE-DELAY-CHIPS"] = (params["CODE-CHIPS"] - peak["DELAY-INDEX"] * params["CHIP-RATE-HZ"] / fs_hz) % params["CODE-CHIPS"]
 
     return peak
 

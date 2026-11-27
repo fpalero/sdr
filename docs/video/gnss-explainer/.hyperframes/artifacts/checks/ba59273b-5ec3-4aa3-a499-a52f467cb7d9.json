@@ -1,0 +1,808 @@
+{
+  "ok": true,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 1,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "timeline_track_too_dense",
+        "severity": "warning",
+        "message": "This HTML file has 4 timed elements. Smaller sub-compositions keep timelines easier to read, iterate on, and diff.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/home/fernando/Proyectos/Signals/docs/video/gnss-explainer/compositions/s8-dwell.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move coherent scene groups into smaller .html files and mount them from the parent with data-composition-src so the timeline stays easier to inspect, revise, and validate."
+      }
+    ],
+    "filesScanned": 12
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 8,
+    "findings": [
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 48.889,
+        "selector": "#s7-card > img:nth-of-type(1)",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": 190,
+          "top": 265,
+          "right": 850,
+          "bottom": 2699,
+          "width": 660,
+          "height": 2434
+        },
+        "containerSelector": "#s7-card",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 190,
+          "top": 265,
+          "right": 850,
+          "bottom": 815,
+          "width": 660,
+          "height": 550
+        },
+        "overflow": {
+          "bottom": 1884
+        },
+        "dataAttributes": {
+          "data-hf-render-id": "hf-media-6",
+          "data-hf-authored-opacity": ""
+        },
+        "sourceFile": "compositions/s7-sidebar.html",
+        "bbox": {
+          "x": 190,
+          "y": 265,
+          "width": 660,
+          "height": 2434
+        },
+        "firstSeen": 48.889,
+        "lastSeen": 48.889,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          48.889
+        ]
+      },
+      {
+        "code": "escaped_container",
+        "severity": "info",
+        "time": 48.889,
+        "selector": "#s7-card > img:nth-of-type(1)",
+        "message": "Positioned element renders far outside its offset parent — its coordinates were likely computed in a different frame (canvas/viewport pixels).",
+        "rect": {
+          "left": 190,
+          "top": 265,
+          "right": 850,
+          "bottom": 2699,
+          "width": 660,
+          "height": 2434
+        },
+        "containerSelector": "#s7-card",
+        "text": "",
+        "fixHint": "Compute left/top in the offset parent's frame (subtract its rect), or mark intentional placement with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 190,
+          "top": 265,
+          "right": 850,
+          "bottom": 815,
+          "width": 660,
+          "height": 550
+        },
+        "dataAttributes": {
+          "data-hf-render-id": "hf-media-6",
+          "data-hf-authored-opacity": ""
+        },
+        "sourceFile": "compositions/s7-sidebar.html",
+        "bbox": {
+          "x": 190,
+          "y": 265,
+          "width": 660,
+          "height": 2434
+        },
+        "firstSeen": 48.889,
+        "lastSeen": 48.889,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          48.889
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 57.778,
+        "selector": "#s8-control-a",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": 160,
+          "top": 190,
+          "right": 886,
+          "bottom": 2867.39,
+          "width": 726,
+          "height": 2677.39
+        },
+        "containerSelector": "#s8-control",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 160,
+          "top": 300,
+          "right": 886,
+          "bottom": 850,
+          "width": 726,
+          "height": 550
+        },
+        "overflow": {
+          "top": 110,
+          "bottom": 2017.39
+        },
+        "dataAttributes": {
+          "data-hf-render-id": "s8-control-a",
+          "data-hf-authored-opacity": ""
+        },
+        "sourceFile": "compositions/s8-dwell.html",
+        "bbox": {
+          "x": 160,
+          "y": 190,
+          "width": 726,
+          "height": 2677.39
+        },
+        "firstSeen": 57.778,
+        "lastSeen": 57.778,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          57.778
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 57.778,
+        "selector": "#s8-control-b",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": 160,
+          "top": 190,
+          "right": 886,
+          "bottom": 2867.39,
+          "width": 726,
+          "height": 2677.39
+        },
+        "containerSelector": "#s8-control",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 160,
+          "top": 300,
+          "right": 886,
+          "bottom": 850,
+          "width": 726,
+          "height": 550
+        },
+        "overflow": {
+          "top": 110,
+          "bottom": 2017.39
+        },
+        "dataAttributes": {
+          "data-hf-render-id": "s8-control-b",
+          "data-hf-authored-opacity": ""
+        },
+        "sourceFile": "compositions/s8-dwell.html",
+        "bbox": {
+          "x": 160,
+          "y": 190,
+          "width": 726,
+          "height": 2677.39
+        },
+        "firstSeen": 57.778,
+        "lastSeen": 57.778,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          57.778
+        ]
+      },
+      {
+        "code": "escaped_container",
+        "severity": "info",
+        "time": 57.778,
+        "selector": "#s8-control-a",
+        "message": "Positioned element renders far outside its offset parent — its coordinates were likely computed in a different frame (canvas/viewport pixels).",
+        "rect": {
+          "left": 160,
+          "top": 190,
+          "right": 886,
+          "bottom": 2867.39,
+          "width": 726,
+          "height": 2677.39
+        },
+        "containerSelector": "#s8-control",
+        "text": "",
+        "fixHint": "Compute left/top in the offset parent's frame (subtract its rect), or mark intentional placement with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 160,
+          "top": 300,
+          "right": 886,
+          "bottom": 850,
+          "width": 726,
+          "height": 550
+        },
+        "dataAttributes": {
+          "data-hf-render-id": "s8-control-a",
+          "data-hf-authored-opacity": ""
+        },
+        "sourceFile": "compositions/s8-dwell.html",
+        "bbox": {
+          "x": 160,
+          "y": 190,
+          "width": 726,
+          "height": 2677.39
+        },
+        "firstSeen": 57.778,
+        "lastSeen": 57.778,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          57.778
+        ]
+      },
+      {
+        "code": "escaped_container",
+        "severity": "info",
+        "time": 57.778,
+        "selector": "#s8-control-b",
+        "message": "Positioned element renders far outside its offset parent — its coordinates were likely computed in a different frame (canvas/viewport pixels).",
+        "rect": {
+          "left": 160,
+          "top": 190,
+          "right": 886,
+          "bottom": 2867.39,
+          "width": 726,
+          "height": 2677.39
+        },
+        "containerSelector": "#s8-control",
+        "text": "",
+        "fixHint": "Compute left/top in the offset parent's frame (subtract its rect), or mark intentional placement with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 160,
+          "top": 300,
+          "right": 886,
+          "bottom": 850,
+          "width": 726,
+          "height": 550
+        },
+        "dataAttributes": {
+          "data-hf-render-id": "s8-control-b",
+          "data-hf-authored-opacity": ""
+        },
+        "sourceFile": "compositions/s8-dwell.html",
+        "bbox": {
+          "x": 160,
+          "y": 190,
+          "width": 726,
+          "height": 2677.39
+        },
+        "firstSeen": 57.778,
+        "lastSeen": 57.778,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          57.778
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 75.556,
+        "selector": "#s11-strip > img:nth-of-type(1)",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": -1616,
+          "top": 387,
+          "right": 1432,
+          "bottom": 452.59,
+          "width": 3048,
+          "height": 65.59
+        },
+        "containerSelector": "#s11-strip",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 512,
+          "top": 392,
+          "right": 1408,
+          "bottom": 458,
+          "width": 896,
+          "height": 66
+        },
+        "overflow": {
+          "left": 2128,
+          "right": 24,
+          "top": 5
+        },
+        "dataAttributes": {
+          "data-hf-render-id": "hf-media-14",
+          "data-hf-authored-opacity": ""
+        },
+        "sourceFile": "compositions/s11-close.html",
+        "bbox": {
+          "x": -1616,
+          "y": 387,
+          "width": 3048,
+          "height": 65.59
+        },
+        "firstSeen": 75.556,
+        "lastSeen": 75.556,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          75.556
+        ]
+      },
+      {
+        "code": "escaped_container",
+        "severity": "info",
+        "time": 75.556,
+        "selector": "#s11-strip > img:nth-of-type(1)",
+        "message": "Positioned element renders far outside its offset parent — its coordinates were likely computed in a different frame (canvas/viewport pixels).",
+        "rect": {
+          "left": -1616,
+          "top": 387,
+          "right": 1432,
+          "bottom": 452.59,
+          "width": 3048,
+          "height": 65.59
+        },
+        "containerSelector": "#s11-strip",
+        "text": "",
+        "fixHint": "Compute left/top in the offset parent's frame (subtract its rect), or mark intentional placement with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 512,
+          "top": 392,
+          "right": 1408,
+          "bottom": 458,
+          "width": 896,
+          "height": 66
+        },
+        "dataAttributes": {
+          "data-hf-render-id": "hf-media-14",
+          "data-hf-authored-opacity": ""
+        },
+        "sourceFile": "compositions/s11-close.html",
+        "bbox": {
+          "x": -1616,
+          "y": 387,
+          "width": 3048,
+          "height": 65.59
+        },
+        "firstSeen": 75.556,
+        "lastSeen": 75.556,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          75.556
+        ]
+      }
+    ],
+    "duration": 80,
+    "samples": [
+      4.444,
+      13.333,
+      22.222,
+      31.111,
+      40,
+      48.889,
+      57.778,
+      66.667,
+      75.556
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 8,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      4.444,
+      22.222,
+      40,
+      57.778,
+      75.556
+    ],
+    "checked": 15,
+    "passed": 15
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 12,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "first_frame_empty",
+        "severity": "warning",
+        "message": "Frame 0 shows only the background, and the first frame is the thumbnail on social players: have the title or key image already on screen at 0 s instead of entering from nothing; see references/review.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      },
+      {
+        "code": "film_silent",
+        "severity": "warning",
+        "message": "This 80 s film has no sound source (no <audio>, no <video> with sound): add a music bed and sounds on the visible actions unless the person asked for silence; see references/sound.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and \"GPS L1 · 1575.42 MHz · live\" renders at 24 px for 4.54 s: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "GPS L1 · 1575.42 MHz · live",
+        "selector": "#s1-kicker",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s1-title.html",
+        "bbox": {
+          "x": 192,
+          "y": 362.9,
+          "width": 531.36,
+          "height": 32
+        },
+        "time": 0.534,
+        "times": [
+          0.534
+        ],
+        "fontPx": 24,
+        "floorPx": 28,
+        "seconds": 4.542,
+        "elements": [
+          {
+            "selector": "#s1-kicker",
+            "text": "GPS L1 · 1575.42 MHz · live",
+            "fontPx": 24,
+            "time": 0.534,
+            "seconds": 4.542
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 2 text elements stay under it for 0.5 s or more, the smallest \"I/Q — one millisecond of samples\" at 22 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "I/Q — one millisecond of samples",
+        "selector": "#s3-label-iq",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s3-signal.html",
+        "bbox": {
+          "x": 200,
+          "y": 918,
+          "width": 450.56,
+          "height": 29
+        },
+        "time": 14.157,
+        "times": [
+          14.157,
+          14.558
+        ],
+        "fontPx": 22,
+        "floorPx": 28,
+        "seconds": 5.877,
+        "elements": [
+          {
+            "selector": "#s3-label-iq",
+            "text": "I/Q — one millisecond of samples",
+            "fontPx": 22,
+            "time": 14.157,
+            "seconds": 5.877
+          },
+          {
+            "selector": "#s3-label-psd",
+            "text": "Power — ±1 MHz either side of L1",
+            "fontPx": 22,
+            "time": 14.558,
+            "seconds": 5.476
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 3 text elements stay under it for 0.5 s or more, the smallest \"elevation rings: 0° at the rim, 90° a...\" at 24 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "elevation rings: 0° at the rim, 90° at the centre",
+        "selector": "#s4-foot",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s4-radar.html",
+        "bbox": {
+          "x": 1110,
+          "y": 644.94,
+          "width": 604.81,
+          "height": 68
+        },
+        "time": 23.506,
+        "times": [
+          21.503,
+          22.437,
+          23.506
+        ],
+        "fontPx": 24,
+        "floorPx": 28,
+        "seconds": 4.541,
+        "elements": [
+          {
+            "selector": "#s4-foot",
+            "text": "elevation rings: 0° at the rim, 90° at the centre",
+            "fontPx": 24,
+            "time": 23.506,
+            "seconds": 4.541
+          },
+          {
+            "selector": "#s4-key-1 > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "computed from the almanac",
+            "fontPx": 25,
+            "time": 21.503,
+            "seconds": 6.544
+          },
+          {
+            "selector": "#s4-key-2 > div:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "found in the signal, just now",
+            "fontPx": 25,
+            "time": 22.437,
+            "seconds": 5.61
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 2 text elements stay under it for 0.5 s or more, the smallest \"G24 · 37.3 dB-Hz — the weakest of the...\" at 25 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "G24 · 37.3 dB-Hz — the weakest of the five",
+        "selector": "#s5-note",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s5-table.html",
+        "bbox": {
+          "x": 1155,
+          "y": 619,
+          "width": 570.03,
+          "height": 110.5
+        },
+        "time": 31.119,
+        "times": [
+          31.119,
+          31.119
+        ],
+        "fontPx": 25,
+        "floorPx": 28,
+        "seconds": 4.007,
+        "elements": [
+          {
+            "selector": "#s5-note",
+            "text": "G24 · 37.3 dB-Hz — the weakest of the five",
+            "fontPx": 25,
+            "time": 31.119,
+            "seconds": 4.007
+          },
+          {
+            "selector": "#s5-note > b:nth-of-type(1)",
+            "text": "2.91 dB of margin",
+            "fontPx": 25,
+            "time": 31.119,
+            "seconds": 4.007
+          }
+        ]
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 3.61 s (31.39–34.99 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 31.386,
+        "seconds": 3.606,
+        "floorSeconds": 3,
+        "until": 34.992
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 3.87 s (46.08–49.95 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 46.077,
+        "seconds": 3.873,
+        "floorSeconds": 3,
+        "until": 49.95
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 4.54 s (53.42–57.96 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 53.422,
+        "seconds": 4.541,
+        "floorSeconds": 3,
+        "until": 57.963
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 4.27 s (61.70–65.98 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 61.703,
+        "seconds": 4.274,
+        "floorSeconds": 3,
+        "until": 65.977
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and \"drops the signals that travelfurthest through...\" renders at 24 px for 5.34 s: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "drops the signals that travelfurthest through the atmosphere— and shortens every scan",
+        "selector": "#s10-note",
+        "dataAttributes": {},
+        "sourceFile": "compositions/s10-mask.html",
+        "bbox": {
+          "x": 1155,
+          "y": 604.17,
+          "width": 446.41,
+          "height": 108.78
+        },
+        "time": 68.781,
+        "times": [
+          68.781
+        ],
+        "fontPx": 24,
+        "floorPx": 28,
+        "seconds": 5.343,
+        "elements": [
+          {
+            "selector": "#s10-note",
+            "text": "drops the signals that travelfurthest through the atmosphere— and shortens every scan",
+            "fontPx": 24,
+            "time": 68.781,
+            "seconds": 5.343
+          }
+        ]
+      },
+      {
+        "code": "dead_stretch",
+        "severity": "warning",
+        "message": "Nothing on screen changes for 4.81 s (69.18–73.99 s): start the next move within 3 s, or put data-hold on the element whose stillness is deliberate; see references/motion.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 69.182,
+        "seconds": 4.808,
+        "floorSeconds": 3,
+        "until": 73.99
+      }
+    ],
+    "enabled": true,
+    "step": 0.134,
+    "samples": 599
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 1,
+    "findings": [
+      {
+        "code": "audio_none",
+        "severity": "info",
+        "message": "The film has no sound: no clip in it plays audio.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      }
+    ]
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}

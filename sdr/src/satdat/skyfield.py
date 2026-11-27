@@ -8,6 +8,10 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# Both lookups run at startup, before anything is acquired: a service that
+# never answers has to fail the start rather than hang it.
+LOOKUP_TIMEOUT_S = 10
+
 def get_gnss_data(gps_url_almanac: str, max_days: int = 7, file_name: str = "gps_data.txt")  -> list[EarthSatellite]:
     """
     Fetch GNSS satellite data using the Skyfield library.
@@ -19,7 +23,10 @@ def get_gnss_data(gps_url_almanac: str, max_days: int = 7, file_name: str = "gps
     gps_data = {}
     try:
         logger.info(f"Fetching GNSS data from {gps_url_almanac} if necessary.")
-        if not load.exists(gps_url_almanac) or load.days_old(gps_url_almanac) > max_days:
+        # Asked of the cached file, not the URL: the loader looks a name up
+        # on disk, and the URL is never one, so the almanac was downloaded
+        # again on every start.
+        if not load.exists(file_name) or load.days_old(file_name) > max_days:
             logger.info(f"GNSS data is older than {max_days} days or does not exist. Downloading new data.")
             load.download(gps_url_almanac, file_name)
         
@@ -87,7 +94,7 @@ def extract_prn(sat):
 def get_current_location_data():
     # 1. Automatically detect current Latitude and Longitude via IP address
     # (Uses the free, no-token IPInfo database wrapper)
-    g = geocoder.ip('me')
+    g = geocoder.ip('me', timeout=LOOKUP_TIMEOUT_S)
     
     if not g.ok:
         logger.error("Unable to get current location data.")
@@ -97,7 +104,7 @@ def get_current_location_data():
     # 2. Query an open elevation API to determine the exact altitude in meters
     # (Based on global SRTM terrain datasets)
     url = f"https://open-elevation.com/api/v1/lookup?locations={lat},{lon}"
-    response = requests.get(url)
+    response = requests.get(url, timeout=LOOKUP_TIMEOUT_S)
     
     if response.status_code == 200:
         data = response.json()

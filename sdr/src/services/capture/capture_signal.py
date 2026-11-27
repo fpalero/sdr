@@ -1,0 +1,113 @@
+import sys
+import threading
+import time
+from datetime import datetime
+
+import numpy as np
+import zmq
+from rtlsdr import RtlSdr
+
+from ..streams.streams import create_publisher, QueueType
+
+STOP = threading.Event()
+CAPTURE_ERROR = []
+
+def stream_rtlsdr(socket, sample):
+    socket.send(sample.tobytes())
+
+def capture_rtlsdr(freq, rate, gain, duration, bias_t, visible):
+    # 1. Instanciar el dispositivo
+    sdr = RtlSdr()
+
+    context = zmq.Context()
+    publisher = create_publisher(context, QueueType.SIGNAL)
+
+
+    try:
+        # 2. CONFIGURACIÓN BASE INMEDIATA (Previene Direct Sampling por defecto)
+        sdr.sample_rate = rate
+        sdr.center_freq = freq
+
+        # Le damos un instante al hardware para enganchar el PLL en modo normal
+        time.sleep(1.5)
+
+        # 3. CONFIGURACIÓN DE GANANCIA
+        if isinstance(gain, str) and gain.lower() == "auto":
+            sdr.set_gain(0)
+            try:
+                sdr.set_agc_mode(True)
+            except Exception:
+                pass
+        else:
+            try:
+                sdr.set_agc_mode(False)
+            except Exception:
+                pass
+            sdr.set_gain(float(gain))
+
+        # 4. CONFIGURACIÓN DE BIAS-T (Alimentación de antena activa)
+        if bias_t:
+            if hasattr(sdr, "set_bias_tee"):
+                sdr.set_bias_tee(True)
+                time.sleep(1.0)  # Espera para que el LNA se estabilice
+            else:
+                print("WARNING: this pyrtlsdr has no set_bias_tee(); "
+                    "run `rtl_biast -b 1` manually instead.", file=sys.stderr)
+
+        # 5. CÁCULO DE MUESTRAS Y BUCLE DE CAPTURA
+        n = int(rate * duration)
+        print(f"Capturing {n} samples ({duration}s @ {rate/1e6:.3f} MSps)...", flush=True)
+
+        chunk = 256 * 1024  # ~0.125 s a 2.048 MSps
+        parts = []
+        remaining = n
+
+        while True:
+            take = min(chunk, remaining)
+            parts.append(np.asarray(sdr.read_samples(take), dtype=np.complex64))
+            remaining -= take
+
+            if remaining <= 0:
+                remaining = n
+                block = np.concatenate(parts) if len(parts) > 1 else parts[0]
+                stream_rtlsdr(publisher, block)
+                parts.clear()
+
+            if STOP.is_set():
+                break
+
+    finally:
+        try:
+            if bias_t and hasattr(sdr, "set_bias_tee"):
+                sdr.set_bias_tee(False)
+        except Exception:
+            pass
+        publisher.close(linger=0)
+        context.term()
+        sdr.close()
+
+def start_capture_rtlsdr(freq, rate, gain, duration, bias_t, visible):
+    """
+    Run the endless capture in a background thread; report failures to the terminal.
+
+    Takes the caller's VisibleSatellites rather than starting its own: the
+    tracker's construction is two HTTP lookups, and a second instance would
+    give the skyplot and the acquisition loop two skies that disagree.
+    """
+    STOP.clear() # Asegura que el evento esté limpio si se reinicia
+    CAPTURE_ERROR.clear()
+    def run():
+        try:
+            capture_rtlsdr(freq, rate, gain, duration, bias_t, visible)
+        except Exception as e:
+            CAPTURE_ERROR.append(str(e))
+            print(f"ERROR: capture failed: {e}", file=sys.stderr)
+            print("Checks: antenna plugged? `lsusb` shows 0bda:2838? "
+                "blacklist dvb_usb_rtl28xxu? try --gain auto.", file=sys.stderr)
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    return thread
+
+def stop_capture_rtlsdr():
+    STOP.set()

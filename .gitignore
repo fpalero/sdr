@@ -32,3 +32,14 @@ sdr/gps_data.txt
 # so only those three are sources; the project dirs it writes carry the
 # rendered mp4s and the tool's own artifact cache (~39 MB).
 sdr/docs/anim/*-anim/
+
+# pixi build output
+sdr/dist/
+
+# Rendered video
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.m4v

@@ -1,0 +1,187 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground, #0a0f1a);
+      color: var(--ink, #eaf0fb);
+      font-family: var(--font-display, Inter, sans-serif);
+    }
+    #s9-col {
+      position: absolute;
+      left: 160px;
+      top: 270px;
+      width: 760px;
+    }
+    #s9-myth-wrap {
+      position: relative;
+      display: inline-block;
+    }
+    #s9-myth {
+      font-size: 46px;
+      font-weight: 600;
+      line-height: 1.15;
+      color: var(--muted, #9fb3d1);
+    }
+    #s9-strike {
+      position: absolute;
+      left: -8px;
+      top: 50%;
+      width: calc(100% + 16px);
+      height: 5px;
+      background: var(--hot, #e03131);
+      transform-origin: left center;
+    }
+    #s9-truth {
+      margin-top: 44px;
+      font-size: 52px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.12;
+    }
+    #s9-why {
+      margin-top: 32px;
+      font-size: 28px;
+      line-height: 1.5;
+      color: var(--muted, #9fb3d1);
+    }
+    /* The in-force strip, cropped to the right-hand half of the header bar. */
+    #s9-strip {
+      position: absolute;
+      left: 360px;
+      top: 140px;
+      width: 1200px;
+      height: 82px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+    }
+    #s9-strip img {
+      position: absolute;
+      left: -2600px;
+      top: -6px;
+      width: 3810px;
+      height: auto;
+    }
+    #s9-table {
+      position: absolute;
+      left: 980px;
+      top: 364px;
+      width: 700px;
+      height: 522px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5);
+    }
+    /* Same pill as the 1 ms scene, so an empty table reads the same way twice. */
+    #s9-pill {
+      position: absolute;
+      left: 1150px;
+      top: 470px;
+      padding: 14px 30px;
+      border-radius: 999px;
+      background: var(--hot, #e03131);
+      color: #fff;
+      font-family: var(--font-mono, "IBM Plex Mono", monospace);
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      box-shadow: 0 16px 34px rgba(224, 49, 49, 0.35);
+    }
+    #s9-table img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s9-limit" data-width="1920" data-height="1080">
+    <div id="s9-strip-clip" class="clip" data-start="0.3" data-duration="7.7" data-track-index="0">
+      <div id="s9-strip" data-layout-allow-overflow>
+        <img src="assets/header-strong.png" alt="In force: 200 ms dwell" />
+      </div>
+    </div>
+    <div id="s9-table-clip" class="clip" data-start="0.9" data-duration="7.1" data-track-index="1">
+      <div id="s9-table">
+        <img src="assets/acq-strong2.png" alt="The acquisition table, empty" />
+      </div>
+    </div>
+    <div
+      id="s9-pill-clip"
+      class="clip"
+      data-start="2.4"
+      data-duration="5.6"
+      data-track-index="3"
+      data-layout-allow-occlusion
+    >
+      <div id="s9-pill">0 acquired</div>
+    </div>
+    <div id="s9-col-clip" class="clip" data-start="0" data-duration="8" data-track-index="2">
+      <div id="s9-col">
+        <div id="s9-myth-wrap">
+          <p id="s9-myth">More dwell is always better</p>
+          <i id="s9-strike"></i>
+        </div>
+        <p id="s9-truth">10 ms coherent × 20 = 200 ms.<br />Nothing is found.</p>
+        <p id="s9-why">
+          The navigation data can flip the carrier's sign every 20 ms, so a longer coherent
+          integration starts cancelling itself.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#s9-myth",
+      { opacity: 0, y: 20 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" },
+      0.1,
+    );
+    tl.fromTo(
+      "#s9-strip",
+      { opacity: 0, y: -18 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" },
+      0.3,
+    );
+    tl.fromTo(
+      "#s9-table",
+      { opacity: 0, y: 30 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      0.9,
+    );
+    tl.fromTo(
+      "#s9-strike",
+      { scaleX: 0 },
+      { scaleX: 1, duration: 0.4, ease: "power2.inOut" },
+      1.6,
+    );
+    tl.fromTo(
+      "#s9-truth",
+      { opacity: 0, y: 22 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      2.1,
+    );
+    tl.fromTo(
+      "#s9-why",
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" },
+      3.1,
+    );
+    tl.fromTo(
+      "#s9-pill",
+      { opacity: 0, scale: 0.82 },
+      { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(2)" },
+      2.4,
+    );
+    tl.to("#s9-pill", { y: -12, duration: 4.5, ease: "none" }, 3.5);
+    tl.to("#s9-col", { y: -18, duration: 4.5, ease: "none" }, 3.5);
+    tl.to("#s9-table", { y: -12, duration: 4.5, ease: "none" }, 3.5);
+    window.__timelines["s9-limit"] = tl;
+    tl.seek(0);
+  </script>
+</template>

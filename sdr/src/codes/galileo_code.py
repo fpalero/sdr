@@ -3,7 +3,7 @@ import sys
 import numpy as np
 import scipy
 
-from sdr.src.codes.resample import resample_code
+from .resample import resample_code
 
 
 # Galileo E1 primary code: 4092 chips at 1.023 MHz (period of 4 ms)

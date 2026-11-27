@@ -1,0 +1,152 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: var(--ground, #0a0f1a);
+      color: var(--ink, #eaf0fb);
+      font-family: var(--font-display, Inter, sans-serif);
+    }
+    /* The screenshot is cropped to its table — the lower two thirds of the
+       card are empty white — and shown at 1.9x so the rows stay readable on
+       a phone. A source pixel p maps to 245 + p * 1.9 across, 230 + p * 1.9
+       down. */
+    #s5-card {
+      position: absolute;
+      left: 245px;
+      top: 230px;
+      width: 1429px;
+      height: 475px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5);
+    }
+    #s5-card img {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1429px;
+      height: auto;
+    }
+    #s5-col-mark {
+      position: absolute;
+      left: 1423px;
+      top: 344px;
+      width: 218px;
+      height: 352px;
+      border: 3px solid var(--accent, #4dabf7);
+      border-radius: 8px;
+      background: rgba(77, 171, 247, 0.16);
+    }
+    #s5-row-mark {
+      position: absolute;
+      left: 279px;
+      top: 515px;
+      width: 1360px;
+      height: 59px;
+      border: 3px solid var(--hot, #e03131);
+      border-radius: 8px;
+      background: rgba(224, 49, 49, 0.1);
+    }
+    #s5-head {
+      position: absolute;
+      left: 245px;
+      top: 118px;
+      width: 1430px;
+      font-size: 54px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    #s5-sub {
+      position: absolute;
+      left: 245px;
+      top: 762px;
+      width: 760px;
+      font-size: 29px;
+      line-height: 1.45;
+      color: var(--muted, #9fb3d1);
+    }
+    #s5-note {
+      position: absolute;
+      left: 1100px;
+      top: 762px;
+      width: 574px;
+      padding-left: 22px;
+      border-left: 3px solid var(--hot, #e03131);
+      font-family: var(--font-mono, "IBM Plex Mono", monospace);
+      font-size: 29px;
+      line-height: 1.55;
+    }
+    #s5-note b {
+      color: var(--hot, #e03131);
+      font-weight: 600;
+    }
+  </style>
+
+  <div id="root" data-composition-id="s5-table" data-width="1920" data-height="1080">
+    <div id="s5-card-clip" class="clip" data-start="0" data-duration="7" data-track-index="0">
+      <div id="s5-card" data-layout-allow-overflow>
+        <img src="assets/acq-tuned.png" alt="The acquisition table, five satellites listed" />
+      </div>
+    </div>
+    <div id="s5-marks-clip" class="clip" data-start="1.6" data-duration="5.4" data-track-index="1">
+      <div id="s5-col-mark"></div>
+      <div id="s5-row-mark"></div>
+    </div>
+    <div id="s5-text-clip" class="clip" data-start="0.2" data-duration="6.8" data-track-index="2">
+      <h2 id="s5-head">Every lock, with its numbers</h2>
+      <p id="s5-sub">
+        Doppler, code delay, carrier-to-noise — and the margin by which each one cleared the
+        detection threshold.
+      </p>
+      <p id="s5-note">G24 · 35.6 dB-Hz<br /><b>2.11 dB of margin</b> — the weakest of the five</p>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#s5-head",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      0.2,
+    );
+    tl.fromTo(
+      "#s5-card",
+      { opacity: 0, y: 36 },
+      { opacity: 1, y: 0, duration: 0.7, ease: "power3.out" },
+      0.4,
+    );
+    tl.fromTo(
+      "#s5-sub",
+      { opacity: 0, y: 18 },
+      { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" },
+      1,
+    );
+    tl.fromTo(
+      "#s5-col-mark",
+      { opacity: 0, scaleY: 0.82 },
+      { opacity: 1, scaleY: 1, duration: 0.45, ease: "power3.out" },
+      1.6,
+    );
+    tl.fromTo(
+      "#s5-row-mark",
+      { opacity: 0, scaleX: 0.9 },
+      { opacity: 1, scaleX: 1, duration: 0.45, ease: "power3.out" },
+      2.6,
+    );
+    tl.fromTo(
+      "#s5-note",
+      { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" },
+      2.9,
+    );
+    // The row mark breathes so the long hold on the table is never frozen.
+    tl.to("#s5-row-mark", { opacity: 0.55, duration: 1.9, ease: "sine.inOut" }, 3.4);
+    tl.to("#s5-row-mark", { opacity: 1, duration: 1.7, ease: "sine.inOut" }, 5.3);
+    window.__timelines["s5-table"] = tl;
+    tl.seek(0);
+  </script>
+</template>

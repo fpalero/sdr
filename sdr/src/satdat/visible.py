@@ -18,9 +18,9 @@ import threading
 import time
 from pathlib import Path
 
-from sdr.src.satdat.data import GPS_GP_DATA
-from sdr.src.satdat.skyfield import (get_current_location_data, get_gnss_above,
-                                     get_gnss_data)
+from .data import GPS_GP_DATA
+from .skyfield import (get_current_location_data, get_gnss_above,
+                       get_gnss_data)
 
 logger = logging.getLogger(__name__)
 
@@ -40,8 +40,7 @@ class VisibleSatellites:
     complete refresh and never a set half-way through being rebuilt.
     """
 
-    def __init__(self, gps_data, lat, lon, alt, tuning,
-                 period_s=REFRESH_PERIOD_S):
+    def __init__(self, gps_data, lat, lon, alt, tuning, period_s=REFRESH_PERIOD_S):
         self._gps_data = gps_data
         self._observer = (lat, lon, alt)
         self._period_s = period_s
@@ -92,13 +91,13 @@ class VisibleSatellites:
                 # sky a few seconds old is still usable, no sky at all
                 # stops acquisition outright.
                 logger.exception("Refreshing the visible satellites failed; "
-                                 "keeping the previous set.")
+                                "keeping the previous set.")
 
     def _refresh(self):
         lat, lon, alt = self._observer
         min_elevation = self._tuning.snapshot()["MIN-ELEVATION-DEG"]
         visible = get_gnss_above(self._gps_data, lat, lon, alt,
-                                 min_elevation=min_elevation)
+                                min_elevation=min_elevation)
 
         # A satellite whose TLE name carries no PRN cannot be correlated
         # against, so it is dropped here instead of by every reader.
@@ -116,7 +115,7 @@ class VisibleSatellites:
 
 
 def track_visible_satellites(gps_data_file: str, tuning,
-                             period_s: float = REFRESH_PERIOD_S) -> VisibleSatellites:
+                            period_s: float = REFRESH_PERIOD_S) -> VisibleSatellites:
     """
     Read the almanac and the observer position, then start tracking.
 
@@ -143,4 +142,4 @@ def track_visible_satellites(gps_data_file: str, tuning,
                 tuning.snapshot()["MIN-ELEVATION-DEG"], period_s)
 
     return VisibleSatellites(gps_data, lat, lon, alt, tuning,
-                             period_s=period_s).start()
+                            period_s=period_s).start()
