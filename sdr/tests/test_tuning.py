@@ -23,7 +23,7 @@ sys.path.insert(0, str(_REPO / "sdr_ui"))
 
 from sdr.src.config.tuning import (MAX_DOPPLER_BINS, ReceiverTuning,
                                    coherent_samples, doppler_bins, dwell_s)
-from sdr.src.api.control import start_control_api
+from sdr.src.controllers.control import start_control_api
 
 FS_HZ = 2.048e6
 
@@ -65,7 +65,7 @@ def test_the_real_configuration_file_is_a_valid_starting_point():
     that ships rather than against a dict written to pass.
     """
     from sdr.src.config.config import load_config
-    from sdr.src.process import capture_block_samples
+    from sdr.src.services.process_sat.process import capture_block_samples
 
     params = load_config(str(_REPO / "sdr" / "sources" / "config" / "signus.cfg"))
     store = ReceiverTuning.from_params(
@@ -361,8 +361,8 @@ def test_a_posted_change_reaches_the_correlator(api):
     """
     import numpy as np
 
-    from sdr.src.acq.acq import acquire_prn
-    from sdr.src.codes.gps_code import compute_gps_ca_code, get_local_code
+    from sdr.src.services.process_sat.acq.acq import acquire_prn
+    from sdr.src.services.process_sat.codes.gps_code import compute_gps_ca_code, get_local_code
 
     client, store = api
 
@@ -415,8 +415,8 @@ def test_a_posted_integration_time_resizes_the_blocks_and_the_replica(api):
     """
     import numpy as np
 
-    from sdr.src.acq.acq import acquire_prn
-    from sdr.src.codes.gps_code import compute_gps_ca_code, get_local_code
+    from sdr.src.services.process_sat.acq.acq import acquire_prn
+    from sdr.src.services.process_sat.codes.gps_code import compute_gps_ca_code, get_local_code
 
     client, store = api
 
@@ -475,7 +475,7 @@ def tracked(store, monkeypatch):
     is that the tracker reads its parameters from the store on every
     refresh, and the orbital propagation is beside the point.
     """
-    from sdr.src.satdat import visible as visible_module
+    from sdr.src.services.satdat import visible as visible_module
 
     masks = []
 

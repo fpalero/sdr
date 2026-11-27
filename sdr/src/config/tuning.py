@@ -40,8 +40,8 @@ import threading
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from ..acq.acq import compute_doppler_grid
-from ..codes.gps_code import GPS_CA_CHIP_RATE_HZ, GPS_CA_CODE_CHIPS
+from ..services.process_sat.acq.acq import compute_doppler_grid
+from ..services.process_sat.codes.gps_code import GPS_CA_CHIP_RATE_HZ, GPS_CA_CODE_CHIPS
 
 logger = logging.getLogger(__name__)
 

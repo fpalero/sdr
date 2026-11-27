@@ -8,12 +8,12 @@ import zmq
 from .services.capture.capture_signal import start_capture_rtlsdr, stop_capture_rtlsdr
 from .services.signal_process.signal_process import start_processing_signal, stop_processing_signal
 
-from .api.control import CONTROL_PORT, start_control_api
+from .controllers.control import CONTROL_PORT, start_control_api
 from .config.config import load_config
 from .config.tuning import ReceiverTuning
 from .logs.logger import auto_decorate_my_code_only, configure
-from .process import capture_block_samples, processing
-from .satdat.visible import VisibleSatellites, track_visible_satellites
+from .services.process_sat.process import capture_block_samples, processing
+from .services.satdat.visible import VisibleSatellites, track_visible_satellites
 from .services.streams.streams import create_publisher, QueueType
 
 logger = logging.getLogger(__name__)

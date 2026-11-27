@@ -7,10 +7,10 @@ import pytz
 import zmq
 
 from .acq.acq import acquire_prn, estimate_noise_variance
-from .services.capture.capture_signal import CAPTURE_ERROR
+from ..capture.capture_signal import CAPTURE_ERROR
 from .codes.gps_code import compute_gps_ca_code, get_local_code
-from .services.signal_process.signal_process import PROCESSING_ERROR
-from .services.streams.streams import create_subscriber, QueueType
+from ..signal_process.signal_process import PROCESSING_ERROR
+from ..streams.streams import create_subscriber, QueueType
 
 
 

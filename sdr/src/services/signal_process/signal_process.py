@@ -1,8 +1,8 @@
 from datetime import datetime
 
-from ...satdat.visible import VisibleSatellites
+from ..satdat.visible import VisibleSatellites
 
-from ...acq.spectrum import compute_psd
+from ..process_sat.acq.spectrum import compute_psd
 from ..streams.streams import create_publisher, create_subscriber, QueueType
 import numpy as np
 import json
