@@ -15,7 +15,7 @@ CAPTURE_ERROR = []
 def stream_rtlsdr(socket, sample):
     socket.send(sample.tobytes())
 
-def capture_rtlsdr(freq, rate, gain, duration, bias_t, visible):
+def capture_rtlsdr(freq, rate, gain, duration, bias_t):
     # 1. Instanciar el dispositivo
     sdr = RtlSdr()
 
@@ -86,7 +86,7 @@ def capture_rtlsdr(freq, rate, gain, duration, bias_t, visible):
         context.term()
         sdr.close()
 
-def start_capture_rtlsdr(freq, rate, gain, duration, bias_t, visible):
+def start_capture_rtlsdr(freq, rate, gain, duration, bias_t=False):
     """
     Run the endless capture in a background thread; report failures to the terminal.
 
@@ -98,7 +98,7 @@ def start_capture_rtlsdr(freq, rate, gain, duration, bias_t, visible):
     CAPTURE_ERROR.clear()
     def run():
         try:
-            capture_rtlsdr(freq, rate, gain, duration, bias_t, visible)
+            capture_rtlsdr(freq, rate, gain, duration, bias_t)
         except Exception as e:
             CAPTURE_ERROR.append(str(e))
             print(f"ERROR: capture failed: {e}", file=sys.stderr)

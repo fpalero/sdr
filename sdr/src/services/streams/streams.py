@@ -9,12 +9,12 @@ than no frame.
     signal (5555)   published by the capture stage as every block arrives:
                     a decimated view of the raw signal, for the I/Q.
 
-    iq     (5556)   published by the capture stage as every block arrives:
+    iq     (5557)   published by the capture stage as every block arrives:
                     a  decimated view of the raw signal, for the I/Q and
                     spectrum plots, plus the satellites currently above the
                     horizon, for the skyplot.
 
-    scan   (5557)   published by the acquisition loop as every scan
+    scan   (5556)   published by the acquisition loop as every scan
                     completes, whether or not anything was acquired: an
                     empty "sats" is the positive statement that the scan
                     found nothing, which is what lets a consumer tell "no
@@ -67,14 +67,14 @@ class QueueType(str, Enum):
 # slow reader, and the subscriber conflates anyway.
 PUBLISHERS = {
     QueueType.SIGNAL : Publisher("tcp://*:5555", 1),
-    QueueType.IQ : Publisher("tcp://*:5556", 1),
-    QueueType.SCAN : Publisher("tcp://*:5557", 100)
+    QueueType.IQ : Publisher("tcp://*:5557", 1),
+    QueueType.SCAN : Publisher("tcp://*:5556", 100)
 }
 
 SUBSCRIBERS = {
     QueueType.SIGNAL : Subscriber("tcp://localhost:5555", True, None),
-    QueueType.IQ : Subscriber("tcp://localhost:5556", True, None),
-    QueueType.SCAN : Subscriber("tcp://localhost:5557", False, 100)
+    QueueType.IQ : Subscriber("tcp://localhost:5557", True, None),
+    QueueType.SCAN : Subscriber("tcp://localhost:5556", False, 100)
 }
 
 

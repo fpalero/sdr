@@ -97,10 +97,10 @@ def _run(timeout: int, params: dict, visible: VisibleSatellites, tuning):
     publisher = create_publisher(context, QueueType.SCAN)
 
     try:
+        start_capture_rtlsdr(freq=params["CENTER-FREQ-HZ"], rate=params["CAPTURE-RATE-HZ"], gain="49.6", duration=params["CAPTURE-BLOCK-S"], bias_t=False)
         
         start_processing_signal(fs_hz=params["CAPTURE-RATE-HZ"], f_center_hz=params["CENTER-FREQ-HZ"], visible_sats=visible)
         
-        start_capture_rtlsdr(freq=params["CENTER-FREQ-HZ"], rate=params["CAPTURE-RATE-HZ"], gain="49.6", duration=params["CAPTURE-BLOCK-S"], bias_t=False, visible=visible)
         
         # closing() so that the generator's teardown (stopping the capture,
         # releasing its sockets) still runs if this loop exits early.
