@@ -232,6 +232,17 @@ def _adopt(values):
 # push the header out of line with its own title.
 with ui.hold() as _status_bar:
 
+    # The receiver flags every frame it publishes while it is working from its
+    # recording because the capture service has gone quiet: the plots then
+    # show a replay, not the sky above the antenna.
+    @render.ui
+    def demo_status():
+        frame = iq_frame()
+        if frame is None or not frame.get("demo"):
+            return None
+        return ui.tags.span("DEMO MODE", " — no live signal, replaying a recording",
+                            class_="badge text-bg-warning me-2")
+
     @render.ui
     def tuning_status():
         if tuning_error() is not None:

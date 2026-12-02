@@ -96,7 +96,7 @@ def _run(timeout: int, params: dict, visible: VisibleSatellites, tuning):
     publisher = create_publisher(context, QueueType.SCAN)
 
     try:
-        start_processing_signal(fs_hz=params["CAPTURE-RATE-HZ"], f_center_hz=params["CENTER-FREQ-HZ"], visible_sats=visible)
+        start_processing_signal(fs_hz=params["CAPTURE-RATE-HZ"], f_center_hz=params["CENTER-FREQ-HZ"], block_s=params["CAPTURE-BLOCK-S"], visible_sats=visible)
         
         
         # closing() so that the generator's teardown (releasing its

@@ -3,7 +3,8 @@ from datetime import datetime
 from ..satdat.visible import VisibleSatellites
 
 from ..process_sat.acq.spectrum import compute_psd
-from ..streams.streams import create_publisher, create_subscriber, QueueType
+from ..signal_source.signal_source import SignalSource
+from ..streams.streams import create_publisher, QueueType
 import numpy as np
 import json
 import zmq
@@ -18,7 +19,7 @@ PROCESSING_ERROR = []
 # enough to see the chip transitions.
 IQ_PREVIEW_SAMPLES = 2048
 
-def _process_signal(fs_hz, f_center_hz, visible_sats: VisibleSatellites):
+def _process_signal(fs_hz, f_center_hz, block_s, visible_sats: VisibleSatellites):
     """
     Send the plottable view of one captured block.
 
@@ -35,26 +36,24 @@ def _process_signal(fs_hz, f_center_hz, visible_sats: VisibleSatellites):
     """
     
     context = zmq.Context()
-    subscriber = create_subscriber(context, QueueType.SIGNAL)
+    source = SignalSource(context, fs_hz, block_s)
     publisher = create_publisher(context, QueueType.IQ)
 
     try:
-        _publish_blocks(subscriber, publisher, fs_hz, f_center_hz, visible_sats)
+        _publish_blocks(source, publisher, fs_hz, f_center_hz, visible_sats)
     finally:
-        subscriber.close(linger=0)
+        source.close()
         publisher.close(linger=0)
         context.term()
 
 
-def _publish_blocks(subscriber, publisher, fs_hz, f_center_hz, visible_sats):
+def _publish_blocks(source, publisher, fs_hz, f_center_hz, visible_sats):
     while not STOP.is_set():
 
-        if not subscriber.poll(500):
+        block = source.next_block()
+        if block is None:
             continue
 
-        raw = subscriber.recv()
-        block = np.frombuffer(raw, dtype=np.complex64)
-        
         f_start_hz, f_step_hz, psd_db = compute_psd(block, fs_hz)
 
         iq = np.ascontiguousarray(block[:IQ_PREVIEW_SAMPLES], dtype=np.complex64)
@@ -65,6 +64,9 @@ def _publish_blocks(subscriber, publisher, fs_hz, f_center_hz, visible_sats):
             "fs_hz": float(fs_hz),
             "f_center_hz": float(f_center_hz),
             "n_block": int(block.size),
+            # The recording stands in for the capture service: tells the
+            # dashboard the plots are not a live signal.
+            "demo": source.demo,
             "n_iq": int(iq.size),
             "rms": float(np.abs(block).std()),
             "psd_f_start_hz": f_start_hz,
@@ -90,7 +92,7 @@ def _publish_blocks(subscriber, publisher, fs_hz, f_center_hz, visible_sats):
         publisher.send(message)
     
     
-def start_processing_signal(fs_hz, f_center_hz, visible_sats: VisibleSatellites):
+def start_processing_signal(fs_hz, f_center_hz, block_s, visible_sats: VisibleSatellites):
     """
         Run the endless processing in a background thread; report failures to the terminal.
     
@@ -103,7 +105,7 @@ def start_processing_signal(fs_hz, f_center_hz, visible_sats: VisibleSatellites)
     PROCESSING_ERROR.clear()
     def run():
         try:
-            _process_signal(fs_hz, f_center_hz, visible_sats)
+            _process_signal(fs_hz, f_center_hz, block_s, visible_sats)
         except Exception as e:
             PROCESSING_ERROR.append(str(e))
             print(f"ERROR: signal processing failed: {e}", file=sys.stderr)

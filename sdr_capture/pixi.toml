@@ -20,7 +20,6 @@ python = ">=3.10"
 numpy = "*"
 pyzmq = ">=27.3.0,<28"
 tqdm = ">=4.70.1,<5"
-pyudev = ">=0.24.5,<0.25"
 rtl-sdr = "*"
 # pyrtlsdr 0.3.x imports pkg_resources (shipped by setuptools < 81)
 setuptools = "<81"

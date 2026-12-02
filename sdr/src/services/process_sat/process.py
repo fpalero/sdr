@@ -9,7 +9,7 @@ import zmq
 from .acq.acq import acquire_prn, estimate_noise_variance
 from .codes.gps_code import compute_gps_ca_code, get_local_code
 from ..signal_process.signal_process import PROCESSING_ERROR
-from ..streams.streams import create_subscriber, QueueType
+from ..signal_source.signal_source import SignalSource
 
 
 
@@ -51,7 +51,7 @@ def processing(timeout: int, params: dict, visible, tuning):
     print(files(__package__).joinpath("assets/intro.txt").read_text(), end="")
 
     context = zmq.Context()
-    subscriber = create_subscriber(context, QueueType.SIGNAL)
+    source = SignalSource(context, float(params["RAW-FS-HZ"]), params["CAPTURE-BLOCK-S"])
 
     fs_hz = float(params["RAW-FS-HZ"])
     chip_rate_hz = float(params["CHIP-RATE-HZ"])
@@ -89,8 +89,8 @@ def processing(timeout: int, params: dict, visible, tuning):
             # dead no block ever arrives, and a timeout or a failure that
             # waited for one would never be seen. The stage has already
             # printed what went wrong; this is what stops the run. The
-            # capture is a separate service now: if it stops, no block
-            # arrives and only the timeout ends the run.
+            # capture is a separate service: if it stops, the source falls
+            # back to the recording instead of going quiet.
             failures = PROCESSING_ERROR
             if failures:
                 raise RuntimeError("signal stage failed: %s" % "; ".join(failures))
@@ -99,11 +99,9 @@ def processing(timeout: int, params: dict, visible, tuning):
                 print("INFO: timeout reached, stopping acquisition.", file=sys.stderr)
                 break
 
-            if not subscriber.poll(500):
+            samples = source.next_block()
+            if samples is None:
                 continue
-
-            raw = subscriber.recv()
-            samples = np.frombuffer(raw, dtype=np.complex64)
 
             # Read once per scan, and the one place the tunable parameters
             # enter the DSP: the control API rewrites them from its own
@@ -163,6 +161,7 @@ def processing(timeout: int, params: dict, visible, tuning):
                 "t": ts,
                 "time_utc": datetime.fromtimestamp(ts, tz=pytz.UTC).isoformat(),
                 "fs_hz": float(params["RAW-FS-HZ"]),
+                "demo": source.demo,
                 "f_center_hz": params["CENTER-FREQ-HZ"],
                 "noise_var": float(noise_variance),
                 "sats": sats,
@@ -171,5 +170,5 @@ def processing(timeout: int, params: dict, visible, tuning):
     except KeyboardInterrupt:
         print("Stopping capture...", file=sys.stderr)
     finally:
-        subscriber.close(linger=0)
+        source.close()
         context.term()

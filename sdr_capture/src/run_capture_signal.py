@@ -29,7 +29,7 @@ def positive_int(value: str) -> int:
 def parse_args():
     parser = argparse.ArgumentParser(
                         prog='sdr_capture',
-                        description='Reads the RTL-SDR (or replays a recording while it is unplugged) and either emits the signal to the receiver or records it to a file.')
+                        description='Reads the RTL-SDR (or waits for it while it is unplugged) and either emits the signal to the receiver or records it to a file.')
 
     # Defaults are the receiver's: GPS L1 at 2.048 MSps, which is what lets
     # a 1 ms code period span exactly 2048 samples. Changing the rate or the
