@@ -39,6 +39,7 @@ uvicorn = ">=0.34,<1"
 pytest = ">=8.3,<9"
 pydantic = ">=2.14.4,<3"
 tqdm = ">=4.70.1,<5"
+pyudev = ">=0.24.5,<0.25"
 
 [pypi-dependencies]
 # pyrtlsdr >= 0.4 binds rtlsdr_set_dithering at import time, which only the
