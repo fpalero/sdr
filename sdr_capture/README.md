@@ -28,7 +28,7 @@ pixi run capture emit                          # publish to the receiver on tcp:
 pixi run capture record -o signal.bin -t 60    # write 60 s to a file
 ```
 
-`pixi run capture --help` lists the options (frequency, sample rate, gain, bias tee).
+`pixi run capture --help` lists the options. See [USER_GUIDE.md](../USER_GUIDE.md) for the full guide.
 
 If no RTL-SDR is plugged in, the capture reports it and exits with status 1. If the dongle is
 unplugged while capturing, it waits and reconnects.
