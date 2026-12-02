@@ -8,6 +8,7 @@ version = "0.1.0"
 [tasks]
 # `pixi run dashboard` serves the dashboard on http://127.0.0.1:8000, reloading on edits.
 dashboard = "shiny run --reload --port 8000 ui/dashboard_sdr.py"
+test = "pytest -q tests"
 
 [activation.env]
 # The app imports `ui.services.*`, so this directory has to be on sys.path;
@@ -19,6 +20,7 @@ PYTHONPATH = "$PIXI_PROJECT_ROOT"
 shiny = ">=1.9.0,<2"
 seaborn = ">=0.13.2,<0.14"
 pyzmq = ">=27.3.0,<28"
+pytest = ">=9.2.0,<10"
 
 [pypi-dependencies]
 faicons = ">=0.2.2, <0.3"

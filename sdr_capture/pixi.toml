@@ -9,6 +9,7 @@ version = "0.1.0"
 # `pixi run capture emit` publishes the signal to the receiver,
 # `pixi run capture record -o file.bin -t 60` writes it to a file.
 capture = "python3 -u -m sdr_capture.src.run_capture_signal"
+test = "pytest -q tests"
 
 [activation.env]
 # Make the `sdr_capture` package importable: the repo root is the package, so
@@ -23,6 +24,7 @@ tqdm = ">=4.70.1,<5"
 rtl-sdr = "*"
 # pyrtlsdr 0.3.x imports pkg_resources (shipped by setuptools < 81)
 setuptools = "<81"
+pytest = ">=9.2.0,<10"
 
 [pypi-dependencies]
 # pyrtlsdr >= 0.4 binds rtlsdr_set_dithering at import time, which only the

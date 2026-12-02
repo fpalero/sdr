@@ -155,3 +155,13 @@ The GPS (`ACQ_GPS_*`) and Galileo (`ACQ_GAL_*`) parameters have the same meaning
 | `ACQ_<SYS>_FINE_DOPPLER_STEP_HZ` | `10` | `10` | Doppler bin size of the fine search around the detected Doppler (Hz). |
 | `ACQ_<SYS>_PFA` | `0.001` | `0.001` | Probability of false alarm of the search of one PRN. |
 | `ACQ_WRITE_PLOTS` | `0` | | Write the acquisition figures to `OUT/ACQ/figures/` (both systems). |
+
+## 5. Run the tests
+
+Each project has its own unit tests, run from its directory:
+
+```bash
+cd sdr && pixi run test            # receiver
+cd sdr_capture && pixi run test    # capture (the RTL-SDR is faked, no dongle needed)
+cd sdr_ui && pixi run test         # dashboard services
+```
