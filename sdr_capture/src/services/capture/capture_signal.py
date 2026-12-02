@@ -17,7 +17,10 @@ def get_sdr_device(freq, rate, gain, bias_t):
     Initializes and returns an RTL-SDR device instance.
 
     Returns:
-        RtlSdr: The configured device, or None when it cannot be opened.
+        RtlSdr: The configured device.
+
+    Raises:
+        OSError: The dongle cannot be opened (typically it is not plugged in).
     """
     sdr = None
     try:
@@ -54,13 +57,12 @@ def get_sdr_device(freq, rate, gain, bias_t):
 
         return sdr
 
-    # LibUSBError is an OSError: only the hardware being unavailable is
-    # retried, a bad gain or rate is a configuration error to report.
-    except OSError as e:
-        print(f"RTL-SDR unavailable ({e}). Retrying every {RETRY_S:g} s.", file=sys.stderr)
+    # LibUSBError is an OSError: the caller tells the hardware being
+    # unavailable apart from a bad gain or rate, which is a configuration error.
+    except OSError:
         if sdr is not None:
             close_sdr_device(sdr, bias_t)
-        return None
+        raise
 
 def close_sdr_device(sdr, bias_t):
     # Both can fail on a device that was already unplugged.
@@ -76,6 +78,7 @@ def close_sdr_device(sdr, bias_t):
 
 def capture_rtlsdr(freq, rate, gain, duration, bias_t, sink):
     sdr = None
+    was_connected = False
 
     try:
         # 5. CÁCULO DE MUESTRAS Y BUCLE DE CAPTURA
@@ -89,10 +92,17 @@ def capture_rtlsdr(freq, rate, gain, duration, bias_t, sink):
         while not STOP.is_set():
             # 1. Instanciar el dispositivo (también al volver a conectarlo)
             if sdr is None:
-                sdr = get_sdr_device(freq, rate, gain, bias_t)
-                if sdr is None:
+                try:
+                    sdr = get_sdr_device(freq, rate, gain, bias_t)
+                except OSError as e:
+                    # Never seen: there is no dongle to wait for. Once it has
+                    # been connected, an unplug is waited out and recovered.
+                    if not was_connected:
+                        raise RuntimeError(f"RTL-SDR not found ({e})") from e
+                    print(f"RTL-SDR unavailable ({e}). Retrying every {RETRY_S:g} s.", file=sys.stderr)
                     STOP.wait(RETRY_S)
                     continue
+                was_connected = True
                 print("RTL-SDR connected.", file=sys.stderr)
 
             take = min(chunk, remaining)
