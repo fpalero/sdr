@@ -1,0 +1,37 @@
+# Deployment of the SDR receiver and dashboard on ipsf-server.
+#
+# One pod, two containers: the dashboard reaches the receiver on localhost
+# (streams on 5556/5557, control API on 8765), so they share a network
+# namespace. The RTL-SDR stays on the Raspberry Pi, where sdr_capture runs;
+# until a capture reaches the receiver it replays its recorded signal.
+
+# Built on the server and imported into k3s (see the deploy skill), so no
+# registry is involved and nothing is ever pulled.
+receiver:
+  image:
+    repository: signus-sdr
+    tag: "0.1.0"
+
+ui:
+  image:
+    repository: signus-sdr-ui
+    tag: "0.1.0"
+
+imagePullPolicy: Never
+
+# One replica: the dashboard's ZMQ subscriber thread and Shiny's session
+# state live in memory, and the receiver is a single stateful process.
+replicaCount: 1
+
+# Port the dashboard serves on (PORT in the image) and the port the Service
+# publishes. Kept together because the Service targets this container port.
+containerPort: 8000
+servicePort: 80
+
+ingress:
+  host: sdr.fpalero.cc
+  className: traefik
+  # DNS-01 through the Spaceship webhook (letsencrypt-prod-dns), which does
+  # not depend on the route being up. cert-manager creates and renews the secret below.
+  clusterIssuer: letsencrypt-prod-dns
+  tlsSecretName: sdr-ui-tls

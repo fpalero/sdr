@@ -1,27 +1,35 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "sdr-ui.fullname" . }}
+  name: {{ include "sdr.fullname" . }}
   labels:
-    {{- include "sdr-ui.labels" . | nindent 4 }}
+    {{- include "sdr.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      {{- include "sdr-ui.selectorLabels" . | nindent 6 }}
+      {{- include "sdr.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "sdr-ui.labels" . | nindent 8 }}
+        {{- include "sdr.labels" . | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
+        # The receiver shares the pod's network with the dashboard: the
+        # dashboard subscribes to it on localhost 5556/5557 and calls its
+        # control API on localhost 8765, which is where both default to.
+        # No signal arrives from outside the cluster, so the receiver
+        # replays its recording ("demo") until a capture service reaches it.
+        - name: sdr
+          image: "{{ .Values.receiver.image.repository }}:{{ .Values.receiver.image.tag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
         - name: sdr-ui
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          image: "{{ .Values.ui.image.repository }}:{{ .Values.ui.image.tag }}"
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
           env:
             # Read by the image's entrypoint; the Service targets the same port.
             - name: PORT

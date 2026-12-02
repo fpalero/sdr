@@ -1,13 +1,12 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: {{ include "sdr-ui.fullname" . }}
+  name: {{ include "sdr.fullname" . }}
   labels:
-    {{- include "sdr-ui.labels" . | nindent 4 }}
+    {{- include "sdr.labels" . | nindent 4 }}
   annotations:
     cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer }}
-    # websecure only: the route is HTTPS, and the cluster's HTTP-01 solver
-    # gets its own ingress on web while the certificate is issued.
+    # websecure only: the route is HTTPS.
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     # Shiny holds a WebSocket open for the whole session, so the default
     # proxy timeouts would drop an idle dashboard. Same values as the
@@ -27,7 +26,7 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: {{ include "sdr-ui.fullname" . }}
+                name: {{ include "sdr.fullname" . }}
                 port:
                   number: {{ .Values.servicePort }}
   tls:

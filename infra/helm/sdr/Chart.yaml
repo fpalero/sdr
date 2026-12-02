@@ -1,0 +1,6 @@
+apiVersion: v2
+name: sdr
+description: SIGNUS SDR receiver and dashboard, served at sdr.fpalero.cc
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
