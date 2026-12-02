@@ -6,8 +6,9 @@ a frame that no subscriber reads in time is lost rather than queued. That
 is the right trade for a live display, where a stale frame is worth less
 than no frame.
 
-    signal (5555)   published by the capture stage as every block arrives:
-                    a decimated view of the raw signal, for the I/Q.
+    signal (5555)   published by the sdr_capture service, a separate
+                    process that binds the port, as every block arrives:
+                    the raw signal.
 
     iq     (5557)   published by the capture stage as every block arrives:
                     a  decimated view of the raw signal, for the I/Q and
@@ -66,7 +67,6 @@ class QueueType(str, Enum):
 # HWM: Queue depth of one on the iq stream: nothing should accumulate behind a
 # slow reader, and the subscriber conflates anyway.
 PUBLISHERS = {
-    QueueType.SIGNAL : Publisher("tcp://*:5555", 1),
     QueueType.IQ : Publisher("tcp://*:5557", 1),
     QueueType.SCAN : Publisher("tcp://*:5556", 100)
 }

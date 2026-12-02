@@ -5,7 +5,6 @@ import logging
 
 import zmq
 
-from .services.capture.capture_signal import start_capture_rtlsdr, stop_capture_rtlsdr
 from .services.signal_process.signal_process import start_processing_signal, stop_processing_signal
 
 from .controllers.control import CONTROL_PORT, start_control_api
@@ -97,13 +96,11 @@ def _run(timeout: int, params: dict, visible: VisibleSatellites, tuning):
     publisher = create_publisher(context, QueueType.SCAN)
 
     try:
-        start_capture_rtlsdr(freq=params["CENTER-FREQ-HZ"], rate=params["CAPTURE-RATE-HZ"], gain="49.6", duration=params["CAPTURE-BLOCK-S"], bias_t=False)
-        
         start_processing_signal(fs_hz=params["CAPTURE-RATE-HZ"], f_center_hz=params["CENTER-FREQ-HZ"], visible_sats=visible)
         
         
-        # closing() so that the generator's teardown (stopping the capture,
-        # releasing its sockets) still runs if this loop exits early.
+        # closing() so that the generator's teardown (releasing its
+        # sockets) still runs if this loop exits early.
         with contextlib.closing(processing(timeout=timeout, params=params, visible=visible, tuning=tuning)) as scans:
             for scan in scans:
                 for sat in scan["sats"]:
@@ -115,7 +112,6 @@ def _run(timeout: int, params: dict, visible: VisibleSatellites, tuning):
                 publisher.send_json(scan)
     finally:
         publisher.close(linger=0)
-        stop_capture_rtlsdr()
         stop_processing_signal()
         context.term()
 

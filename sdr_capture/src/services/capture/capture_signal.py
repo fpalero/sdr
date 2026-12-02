@@ -4,11 +4,8 @@ import time
 from pathlib import Path
 
 import numpy as np
-import zmq
 from rtlsdr import RtlSdr
 import pyudev
-
-from ..streams.streams import create_publisher, QueueType
 
 # Resolved against this module, not the working directory, so the replay
 # works wherever the process is started from.
@@ -55,9 +52,6 @@ def get_samples(sdr, f, num_samples):
         return get_samples_from_file(f, num_samples)
 
     return sdr.read_samples(num_samples)
-
-def stream_rtlsdr(socket, sample):
-    socket.send(sample.tobytes())
 
 def is_rtl_sdr(device):
     """Whether a udev USB device is an RTL-SDR dongle (the kernel's PRODUCT is vendor/product/bcd in unpadded hex)."""
@@ -155,9 +149,7 @@ def close_sdr_device(sdr, bias_t):
     except Exception:
         pass
 
-def capture_rtlsdr(freq, rate, gain, duration, bias_t):
-    context = zmq.Context()
-    publisher = create_publisher(context, QueueType.SIGNAL)
+def capture_rtlsdr(freq, rate, gain, duration, bias_t, sink):
     observer = None
     sdr = None
     f = None
@@ -211,7 +203,7 @@ def capture_rtlsdr(freq, rate, gain, duration, bias_t):
             if remaining <= 0:
                 remaining = n
                 block = np.concatenate(parts) if len(parts) > 1 else parts[0]
-                stream_rtlsdr(publisher, block)
+                sink(block)
                 parts.clear()
 
             if replay:
@@ -225,12 +217,14 @@ def capture_rtlsdr(freq, rate, gain, duration, bias_t):
             f.close()
         if observer is not None:
             observer.stop()
-        publisher.close(linger=0)
-        context.term()
 
-def start_capture_rtlsdr(freq, rate, gain, duration, bias_t=False):
+def start_capture_rtlsdr(freq, rate, gain, duration, sink, bias_t=False):
     """
     Run the endless capture in a background thread; report failures to the terminal.
+
+    Every block of rate * duration samples goes to sink(block), which runs on
+    the capture thread: what happens to a block (publish it, write it to a
+    file) is the caller's, not the capture's.
 
     The capture reads the RTL-SDR, and replays the recorded file while the
     dongle is unplugged so that the stream downstream never stops.
@@ -241,7 +235,7 @@ def start_capture_rtlsdr(freq, rate, gain, duration, bias_t=False):
     CAPTURE_ERROR.clear()
     def run():
         try:
-            capture_rtlsdr(freq, rate, gain, duration, bias_t)
+            capture_rtlsdr(freq, rate, gain, duration, bias_t, sink)
         except Exception as e:
             CAPTURE_ERROR.append(str(e))
             print(f"ERROR: capture failed: {e}", file=sys.stderr)

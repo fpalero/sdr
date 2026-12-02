@@ -17,7 +17,6 @@ version = "0.1.0"
 
 [tasks]
 main = "python3 -u -m sdr.src.run"
-capture-signal = "python3 -u -m sdr.src.run_capture_signal"
 compile-all = "python3 -m compileall -q src"
 
 [activation.env]
@@ -29,7 +28,7 @@ PYTHONPATH = "$PIXI_PROJECT_ROOT/.."
 matplotlib = ">=3.11.2,<4"
 gnss-sdr = ">=0.0.21,<0.0.22"
 pyzmq = ">=27.3.0,<28"
-# pyrtlsdr 0.3.x imports pkg_resources (shipped by setuptools < 81)
+# Keeps pkg_resources, which setuptools >= 81 no longer ships
 setuptools = "<81"
 ptpython = ">=3.0.32,<4"
 # Serves the control API, on a thread inside the receiver: the acquisition
@@ -38,14 +37,8 @@ fastapi = ">=0.115,<1"
 uvicorn = ">=0.34,<1"
 pytest = ">=8.3,<9"
 pydantic = ">=2.14.4,<3"
-tqdm = ">=4.70.1,<5"
-pyudev = ">=0.24.5,<0.25"
 
 [pypi-dependencies]
-# pyrtlsdr >= 0.4 binds rtlsdr_set_dithering at import time, which only the
-# RTL-SDR Blog fork of librtlsdr provides. conda-forge ships upstream
-# librtlsdr, so stay on 0.3.x.
-pyrtlsdr = ">=0.3.0, <0.4"
 gnss-lib-py = ">=1.1.0, <2"
 scikit-dsp-comm = ">=2.1.2, <3"
 skyfield = ">=1.55, <2"

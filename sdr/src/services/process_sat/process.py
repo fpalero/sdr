@@ -7,7 +7,6 @@ import pytz
 import zmq
 
 from .acq.acq import acquire_prn, estimate_noise_variance
-from ..capture.capture_signal import CAPTURE_ERROR
 from .codes.gps_code import compute_gps_ca_code, get_local_code
 from ..signal_process.signal_process import PROCESSING_ERROR
 from ..streams.streams import create_subscriber, QueueType
@@ -86,11 +85,13 @@ def processing(timeout: int, params: dict, visible, tuning):
         end_time = datetime.now().timestamp() + timeout if timeout > 0 else float('inf')
         
         while True:
-            # Checked on every pass, not after a scan: with the capture
-            # stage dead no block ever arrives, and a timeout or a failure
-            # that waited for one would never be seen. The stage has already
-            # printed what went wrong; this is what stops the run.
-            failures = CAPTURE_ERROR + PROCESSING_ERROR
+            # Checked on every pass, not after a scan: with the signal stage
+            # dead no block ever arrives, and a timeout or a failure that
+            # waited for one would never be seen. The stage has already
+            # printed what went wrong; this is what stops the run. The
+            # capture is a separate service now: if it stops, no block
+            # arrives and only the timeout ends the run.
+            failures = PROCESSING_ERROR
             if failures:
                 raise RuntimeError("signal stage failed: %s" % "; ".join(failures))
 
