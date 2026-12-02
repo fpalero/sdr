@@ -18,7 +18,9 @@ import threading
 import time
 from pathlib import Path
 
+from ..signal_source.signal_source import SAMPLE_BIN
 from .data import GPS_GP_DATA
+from .demo_sky import DemoSky
 from .skyfield import (get_current_location_data, get_gnss_above,
                        get_gnss_data)
 
@@ -40,8 +42,12 @@ class VisibleSatellites:
     complete refresh and never a set half-way through being rebuilt.
     """
 
-    def __init__(self, gps_data, lat, lon, alt, tuning, period_s=REFRESH_PERIOD_S):
+    def __init__(self, gps_data, lat, lon, alt, tuning, period_s=REFRESH_PERIOD_S,
+                demo_sky=None):
         self._gps_data = gps_data
+        self._demo_sky = demo_sky
+        # When the replay began, or None while the signal is live.
+        self._demo_since = None
         self._observer = (lat, lon, alt)
         self._period_s = period_s
 
@@ -73,6 +79,20 @@ class VisibleSatellites:
         if self._thread.is_alive():
             self._thread.join(timeout=self._period_s * 2)
 
+    def set_demo(self, demo):
+        """
+        Say whether the signal is the replayed recording. While it is, the
+        sky is the one the recording was made under, starting over each time
+        the replay does; otherwise it is the sky of the present.
+        """
+        if self._demo_sky is None:
+            return
+        with self._lock:
+            if demo and self._demo_since is None:
+                self._demo_since = time.monotonic()
+            elif not demo:
+                self._demo_since = None
+
     def prns(self):
         """The PRNs above the horizon as of the last refresh."""
         return tuple(sat["prn"] for sat in self.snapshot())
@@ -96,8 +116,17 @@ class VisibleSatellites:
     def _refresh(self):
         lat, lon, alt = self._observer
         min_elevation = self._tuning.snapshot()["MIN-ELEVATION-DEG"]
-        visible = get_gnss_above(self._gps_data, lat, lon, alt,
-                                min_elevation=min_elevation)
+
+        with self._lock:
+            demo_since = self._demo_since
+        if demo_since is None:
+            gps_data, at = self._gps_data, None
+        else:
+            gps_data = self._demo_sky.gps_data
+            at = self._demo_sky.time_at(time.monotonic() - demo_since)
+
+        visible = get_gnss_above(gps_data, lat, lon, alt,
+                                min_elevation=min_elevation, at=at)
 
         # A satellite whose TLE name carries no PRN cannot be correlated
         # against, so it is dropped here instead of by every reader.
@@ -114,7 +143,7 @@ class VisibleSatellites:
                         sorted(previous - current))
 
 
-def track_visible_satellites(gps_data_file: str, tuning,
+def track_visible_satellites(gps_data_file: str, tuning, fs_hz: float,
                             period_s: float = REFRESH_PERIOD_S) -> VisibleSatellites:
     """
     Read the almanac and the observer position, then start tracking.
@@ -124,6 +153,8 @@ def track_visible_satellites(gps_data_file: str, tuning,
         tuning: the config.tuning.ReceiverTuning holding the elevation mask.
             Taken rather than the value, so that changing the mask on the
             dashboard reaches the running tracker.
+        fs_hz: sampling frequency of the recording the receiver replays,
+            which sets how long the replay (and so its sky) lasts.
         period_s: how often the visible set is recomputed. Fixed for the
             run, from signus.cfg.
 
@@ -141,5 +172,5 @@ def track_visible_satellites(gps_data_file: str, tuning,
                 lat, lon, alt, len(gps_data),
                 tuning.snapshot()["MIN-ELEVATION-DEG"], period_s)
 
-    return VisibleSatellites(gps_data, lat, lon, alt, tuning,
-                            period_s=period_s).start()
+    return VisibleSatellites(gps_data, lat, lon, alt, tuning, period_s=period_s,
+                            demo_sky=DemoSky.for_recording(SAMPLE_BIN, fs_hz)).start()

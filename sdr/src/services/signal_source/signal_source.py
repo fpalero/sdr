@@ -18,6 +18,12 @@ STALL_S = 2.0
 # How long a call waits for a live block while nothing is arriving.
 POLL_MS = 500
 
+# How far ahead of its time a recorded block is handed out. The stage that
+# receives it computes its view of the block, then calls hold() to wait out
+# what is left, so the time that work takes does not move when the result
+# is published. Must exceed that work; a longer lead only costs latency.
+DEMO_LEAD_S = 0.1
+
 
 class SignalSource:
     """
@@ -39,14 +45,17 @@ class SignalSource:
         self._live_since = None
         self._last_live = time.monotonic()
         self._next_demo_at = 0.0
+        self._due_at = None
 
     def next_block(self):
         """
         The next block, or None when a live call timed out without one.
 
         In demo mode this returns a recorded block every block length, so a
-        stage downstream sees the cadence of the real thing.
+        stage downstream sees the cadence of the real thing: DEMO_LEAD_S
+        before the block is due, and hold() waits for the rest.
         """
+        self._due_at = None
         live = self._poll_live()
         now = time.monotonic()
 
@@ -69,9 +78,18 @@ class SignalSource:
             return None
 
         # The file reads at disk speed: pace it like the dongle.
-        time.sleep(max(0.0, self._next_demo_at - time.monotonic()))
-        self._next_demo_at = max(self._next_demo_at, time.monotonic()) + self._block_s
+        time.sleep(max(0.0, self._next_demo_at - DEMO_LEAD_S - time.monotonic()))
+        self._due_at = max(self._next_demo_at, time.monotonic())
+        self._next_demo_at = self._due_at + self._block_s
         return self._read_file_block()
+
+    def hold(self):
+        """
+        Wait until the block just returned is due. A live block is due when
+        it arrives, so this is then a no-op.
+        """
+        if self._due_at is not None:
+            time.sleep(max(0.0, self._due_at - time.monotonic()))
 
     def close(self):
         self._subscriber.close(linger=0)

@@ -83,6 +83,7 @@ def main():
     # Takes the store as well as the period: the elevation mask can change
     # while it runs, the refresh rate cannot.
     visible = track_visible_satellites(params["GPS-GP-DATA-OUT"], tuning,
+                                    fs_hz=params["CAPTURE-RATE-HZ"],
                                     period_s=params["REFRESH-PERIOD-S"])
     try:
         _run(timeout=args.timeout, params=params, visible=visible, tuning=tuning)

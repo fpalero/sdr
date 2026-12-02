@@ -54,10 +54,17 @@ def _publish_blocks(source, publisher, fs_hz, f_center_hz, visible_sats):
         if block is None:
             continue
 
+        # The satellites follow the signal: those of the day it was recorded
+        # while it is a replay, those overhead otherwise.
+        visible_sats.set_demo(source.demo)
+
         f_start_hz, f_step_hz, psd_db = compute_psd(block, fs_hz)
 
         iq = np.ascontiguousarray(block[:IQ_PREVIEW_SAMPLES], dtype=np.complex64)
         psd_db = np.ascontiguousarray(psd_db, dtype=np.float32)
+
+        # Published when the block is due, not when this work happens to end.
+        source.hold()
 
         header = json.dumps({
             "t": datetime.now().timestamp(),

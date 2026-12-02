@@ -479,7 +479,7 @@ def tracked(store, monkeypatch):
 
     masks = []
 
-    def fake_get_gnss_above(gps_data, lat, lon, alt, min_elevation=0.0):
+    def fake_get_gnss_above(gps_data, lat, lon, alt, min_elevation=0.0, at=None):
         masks.append(min_elevation)
         # One satellite, visible only when the mask is below 30 degrees.
         return [{"prn": 1, "az_deg": 0.0, "el_deg": 30.0}] if min_elevation < 30 else []

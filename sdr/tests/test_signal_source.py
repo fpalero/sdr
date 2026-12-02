@@ -77,3 +77,35 @@ def test_silence_switches_to_the_recording_and_back(source):
         assert time.monotonic() - started >= 0.3
     finally:
         stop.set()
+
+
+def test_recorded_blocks_are_released_on_a_steady_cadence(source, monkeypatch):
+    source, _ = source
+    monkeypatch.setattr(signal_source, "DEMO_LEAD_S", 0.03)
+    while not source.demo:
+        source.next_block()
+
+    released = []
+    for work_s in [0.0, 0.02, 0.005, 0.02, 0.0, 0.015, 0.02, 0.0]:
+        source.next_block()
+        time.sleep(work_s)          # the stage's own work, which varies
+        source.hold()
+        released.append(time.monotonic())
+
+    gaps = np.diff(released)
+    assert gaps == pytest.approx(BLOCK_S, abs=0.01)
+
+
+def test_hold_does_not_wait_for_a_live_block(source):
+    source, publisher = source
+    stop = threading.Event()
+    thread = threading.Thread(target=_live, args=(publisher, stop))
+    thread.start()
+    try:
+        assert source.next_block() is not None and not source.demo
+        start = time.monotonic()
+        source.hold()
+        assert time.monotonic() - start < 0.01
+    finally:
+        stop.set()
+        thread.join()

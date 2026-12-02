@@ -31,9 +31,7 @@ def get_gnss_data(gps_url_almanac: str, max_days: int = 7, file_name: str = "gps
             load.download(gps_url_almanac, file_name)
         
         logger.info(f"Loading GNSS data from {file_name}.")
-        with load.open(file_name) as f:
-            ts = load.timescale()
-            gps_data = list(parse_tle_file(f, ts))
+        gps_data = read_gnss_file(file_name)
         
         logger.debug(f"Successfully fetched GNSS data from {gps_data}.")
 
@@ -46,7 +44,12 @@ def get_gnss_data(gps_url_almanac: str, max_days: int = 7, file_name: str = "gps
     
     return gps_data
 
-def get_gnss_above(gps_data: list[EarthSatellite], observer_lat: float, observer_lon: float, observer_alt: float, min_elevation: float = 0.0) -> list[dict]:
+def read_gnss_file(file_name: str) -> list[EarthSatellite]:
+    """The satellites of a TLE file, as it is on disk."""
+    with load.open(file_name) as f:
+        return list(parse_tle_file(f, load.timescale()))
+
+def get_gnss_above(gps_data: list[EarthSatellite], observer_lat: float, observer_lon: float, observer_alt: float, min_elevation: float = 0.0, at=None) -> list[dict]:
     """
     Get GNSS satellites above a certain elevation from the observer's location.
 
@@ -56,12 +59,14 @@ def get_gnss_above(gps_data: list[EarthSatellite], observer_lat: float, observer
         observer_lon: Longitude of the observer in degrees.
         observer_alt: Altitude of the observer in meters.
         min_elevation: Minimum elevation angle in degrees to consider a satellite "above".
+        at: skyfield Time to compute the sky for. Defaults to the present.
 
     Returns:
         above_satellites: A list of dictionaries containing GNSS satellites above the specified elevation.
     """
 
     ts = load.timescale()
+    when = ts.now() if at is None else at
     observer = wgs84.latlon(latitude_degrees=observer_lat, longitude_degrees=observer_lon, elevation_m=observer_alt)
     
     above_satellites = []
@@ -71,7 +76,7 @@ def get_gnss_above(gps_data: list[EarthSatellite], observer_lat: float, observer
     for sat in gps_data:
         # Compute the satellite's position relative to the observer
         difference = sat - observer
-        topocentric = difference.at(ts.now())
+        topocentric = difference.at(when)
         alt, az, distance = topocentric.altaz()
         logger.debug(f"❓ - Satellite {sat.name} - Altitude: {alt.degrees}, Azimuth: {az.degrees}, Distance: {distance.km} km.")
         if alt.degrees > min_elevation:
