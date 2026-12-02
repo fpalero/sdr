@@ -108,6 +108,14 @@ clock = reactive.value(time.time())
 # would make it re-trigger itself.
 _seen_seq = [-1]
 
+# Shortest time between two redraws of the plots. The receiver publishes a
+# frame every few tenths of a second, and each frame re-renders three PNG
+# plots that the browser swaps in whole: unnoticeable on localhost, but over
+# the network the swaps arrive as flicker. The plots show the newest frame
+# at this pace; the frames in between are dropped, as the streams already do.
+IQ_REFRESH_S = 1.0
+_last_iq_at = [0.0]
+
 
 @reactive.effect
 def _pump():
@@ -120,7 +128,9 @@ def _pump():
     _seen_seq[0] = snapshot["seq"]
     read_error.set(snapshot["error"])
 
-    if snapshot["iq"] is not None:
+    now = time.monotonic()
+    if snapshot["iq"] is not None and now - _last_iq_at[0] >= IQ_REFRESH_S:
+        _last_iq_at[0] = now
         iq_frame.set(snapshot["iq"])
     if snapshot["scan"] is not None:
         scan.set(snapshot["scan"])
