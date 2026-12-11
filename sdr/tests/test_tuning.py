@@ -389,14 +389,18 @@ def test_a_posted_change_reaches_the_correlator(api):
         return acquire_prn(samples, local_code, scan_params, FS_HZ,
                            scan_params["FIF-HZ"])
 
-    before = acquire()
-    assert before["DOPPLER-GRID-HZ"].size == doppler_bins(BOOT) == 145
+    # The coarse search shifts the spectrum, so its step is a whole number of
+    # the 1 kHz FFT bin of a 1 ms integration.
+    client.update({"DOPPLER-STEP-HZ": 1000.0})
 
-    client.update({"DOPPLER-MAX-HZ": 3000.0, "DOPPLER-STEP-HZ": 500.0})
+    before = acquire()
+    assert before["DOPPLER-GRID-HZ"].size == doppler_bins(store.snapshot()) == 19
+
+    client.update({"DOPPLER-MAX-HZ": 3000.0})
 
     after = acquire()
-    # ±3000 Hz in steps of 500 is 13 bins, and the search really is that size.
-    assert after["DOPPLER-GRID-HZ"].size == 13
+    # ±3000 Hz in steps of 1000 is 7 bins, and the search really is that size.
+    assert after["DOPPLER-GRID-HZ"].size == 7
     assert after["DOPPLER-GRID-HZ"].max() == 3000.0
 
     # A smaller search space spreads the false-alarm budget over fewer bins,
@@ -446,6 +450,10 @@ def test_a_posted_integration_time_resizes_the_blocks_and_the_replica(api):
                           scan_params["FIF-HZ"])
 
         return n_samples, n_needed, acq
+
+    # The coarse step is a whole number of FFT bins (1 kHz at 1 ms, 250 Hz at
+    # the 4 ms set below).
+    client.update({"DOPPLER-STEP-HZ": 1000.0})
 
     # 1 ms at 2.048 MSps is 2048 samples; 10 blocks of it is 20480.
     n_samples, n_needed, acq = acquire()

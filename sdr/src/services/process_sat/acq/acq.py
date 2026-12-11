@@ -158,10 +158,11 @@ def estimate_noise_variance(samples, carrier_freq_hz, fs_hz, replica_rate_hz):
     return np.mean(independent_power)/2 # noise variance
 
 
-def accumulate_search_space(samples, local_code, carrier_freqs_hz, params, fs_hz, n_delays):
+def accumulate_search_space_exact(samples, local_code, carrier_freqs_hz, params, fs_hz, n_delays):
     """
     Search space of the non-coherent integration: sum of the search spaces
-    of N-NONCOH consecutive coherent integrations.
+    of N-NONCOH consecutive coherent integrations. Any carrier frequency is
+    searched exactly, at the cost of one FFT per Doppler bin and block.
 
     Parameters:
         samples: incoming samples (at least N-NONCOH blocks of the length of the local code)
@@ -198,6 +199,75 @@ def accumulate_search_space(samples, local_code, carrier_freqs_hz, params, fs_hz
         search_space += np.abs(cross_correlation[:, :n_delays])**2
 
     return search_space, block[:n_delays]
+
+
+def accumulate_search_space_roll_batch(samples, local_code, carrier_freqs_hz, params, fs_hz, n_delays):
+    """
+    Same search space as accumulate_search_space_exact, for carriers that are
+    a whole number of FFT bins: removing a carrier of k bins is then a
+    circular shift of the spectrum by k, so the block is transformed once and
+    every Doppler bin takes its shifted copy, instead of one FFT per bin.
+
+    A bin of the FFT of a coherent integration is fs/len(local_code) = 1/T_coh
+    wide (1 kHz for 1 ms). A carrier between two bins cannot be shifted to,
+    and rounding it would search the wrong frequency, so it is refused.
+
+    Parameters:
+        samples: incoming samples (at least N-NONCOH blocks of the length of the local code)
+        local_code: local code replica
+        carrier_freqs_hz: carrier frequencies of the bins [Hz]; every one a multiple of the FFT bin
+        params: acquisition parameters of the constellation
+        fs_hz: sampling frequency [Hz]
+        n_delays: number of code delays kept [samples]
+
+    Returns:
+        search_space: array (n_bins, n_delays) of accumulated power
+        last_block: samples of the last coherent integration (n_delays)
+
+    Raises:
+        ValueError: a carrier frequency is not a multiple of the FFT bin
+    """
+    block_len = len(local_code)
+
+    # Step 1: Shift of every bin, in FFT bins
+    fft_bin_hz = fs_hz / block_len
+    shifts = carrier_freqs_hz / fft_bin_hz
+    shift_bins = np.rint(shifts).astype(int)
+    off_bin = ~np.isclose(shifts, shift_bins, rtol=0, atol=1e-6)
+    if off_bin.any():
+        raise ValueError("carriers of %s Hz are not multiples of the %g Hz FFT bin (fs/block length): "
+                         "the Doppler step and the intermediate frequency have to be"
+                         % (carrier_freqs_hz[off_bin][:3], fft_bin_hz))
+
+    # Step 2: Spectrum of the local code, conjugated (see build_search_space)
+    local_prn_spectrum = np.conj(scipy.fft.fft(local_code))
+    # Step 3: Mixing with exp(-j 2 pi k n/N) moves bin m + k of the block
+    #         spectrum to bin m, so row i of the shifted spectra reads the
+    #         block spectrum at (m + k_i) mod N. One index matrix for every
+    #         block: computed once
+    roll_indices = (np.arange(block_len)[None, :] + shift_bins[:, None]) % block_len
+
+    search_space = np.zeros((len(carrier_freqs_hz), n_delays))
+    for i_block in range(params["N-NONCOH"]):
+        block = samples[i_block * block_len:(i_block + 1) * block_len]
+        # Step 4: One FFT of the block, every shifted copy at once, then
+        #         correlation and power for all the bins in one call
+        shifted_ffts = scipy.fft.fft(block)[roll_indices]
+        cross_correlation = scipy.fft.ifft(shifted_ffts * local_prn_spectrum[None, :], axis=1, workers=-1)
+        search_space += np.abs(cross_correlation[:, :n_delays])**2
+
+    return search_space, block[:n_delays]
+
+
+# The algorithm of each Doppler search, all with the signature above. The
+# coarse search spans the whole Doppler range at the step of the configuration,
+# which is a whole number of FFT bins, so it shifts the spectrum. The fine
+# search sweeps a coarse bin in steps of a few Hz, which no shift of the
+# spectrum can reach, so it removes the carrier exactly.
+ACCUMULATE_SPACE = {
+    "COARSE": accumulate_search_space_roll_batch,
+    "FINE": accumulate_search_space_exact,
+}
 
 
 def compute_peak_estimates(search_space, doppler_grid_hz, params, fs_hz):
@@ -289,8 +359,8 @@ def acquire_prn(samples, local_code, params, fs_hz, fif_hz, noise_variance=None)
 
     # Step 1: Coarse search over the Doppler bins of the search space
     doppler_grid_hz = compute_doppler_grid(params["DOPPLER-MAX-HZ"], params["DOPPLER-STEP-HZ"])
-    search_space, last_block = accumulate_search_space(samples, local_code, fif_hz + doppler_grid_hz,
-                                                       params, fs_hz, n_delays)
+    search_space, last_block = ACCUMULATE_SPACE["COARSE"](samples, local_code, fif_hz + doppler_grid_hz,
+                                                          params, fs_hz, n_delays)
     peak = compute_peak_estimates(search_space, doppler_grid_hz, params, fs_hz)
 
     # Step 2: Detection threshold: probability of false alarm of one bin
@@ -318,8 +388,8 @@ def acquire_prn(samples, local_code, params, fs_hz, fif_hz, noise_variance=None)
     if acq["DETECTED"]:
         fine_grid_hz = peak["DOPPLER-HZ"] + compute_doppler_grid(params["DOPPLER-STEP-HZ"],
                                                                  params["FINE-DOPPLER-STEP-HZ"])
-        fine_search_space, last_block = accumulate_search_space(samples, local_code, fif_hz + fine_grid_hz,
-                                                                params, fs_hz, n_delays)
+        fine_search_space, last_block = ACCUMULATE_SPACE["FINE"](samples, local_code, fif_hz + fine_grid_hz,
+                                                                 params, fs_hz, n_delays)
         fine_peak = compute_peak_estimates(fine_search_space, fine_grid_hz, params, fs_hz)
         acq["DOPPLER-HZ"] = fine_peak["DOPPLER-HZ"]
         acq["CODE-DELAY-CHIPS"] = fine_peak["CODE-DELAY-CHIPS"]
