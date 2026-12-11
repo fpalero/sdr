@@ -268,6 +268,21 @@ def validate(values, fs_hz, block_samples):
             "COH-TIME-S: %g s at %g Hz is %.3f samples, not a whole number"
             % (checked["COH-TIME-S"], fs_hz, exact_samples))
 
+    # The coarse search removes each carrier by shifting the spectrum of the
+    # block, which moves it by whole FFT bins, and a bin of a coherent
+    # integration is 1/COH-TIME-S wide. A step that is not a whole number of
+    # bins would search the wrong frequencies instead of failing, and it is
+    # the integration time that decides which steps are whole: 500 Hz is two
+    # bins at 2 ms and half a bin at 1 ms, so it is checked on the merged set.
+    fft_bin_hz = 1.0 / checked["COH-TIME-S"]
+    bins_per_step = checked["DOPPLER-STEP-HZ"] / fft_bin_hz
+    if abs(bins_per_step - round(bins_per_step)) > 1e-6:
+        raise ValueError(
+            "DOPPLER-STEP-HZ: %g Hz is not a multiple of the %g Hz FFT bin "
+            "(1 / COH-TIME-S): the coarse search shifts the spectrum by "
+            "whole bins. Use %g Hz or a multiple of it."
+            % (checked["DOPPLER-STEP-HZ"], fft_bin_hz, fft_bin_hz))
+
     # The decisive one. A scan integrates over a single captured block, so
     # asking for a longer dwell than the block holds does not slow the
     # receiver down -- it stops it: every scan finds the block short, warns,

@@ -35,7 +35,7 @@ BOOT = {
     "COH-TIME-S": 0.001,
     "N-NONCOH": 10,
     "DOPPLER-MAX-HZ": 9000.0,
-    "DOPPLER-STEP-HZ": 125.0,
+    "DOPPLER-STEP-HZ": 1000.0,
     "FINE-DOPPLER-STEP-HZ": 10.0,
     "PFA": 1e-3,
     "MIN-ELEVATION-DEG": 0.0,
@@ -131,7 +131,10 @@ def test_a_snapshot_already_taken_does_not_change_under_an_update(store):
     ({"PFA": "banana"}, "PFA"),
     ({"RAW-FS-HZ": 4.096e6}, "unknown"),
     ({"DOPPLER-STEP-HZ": 20000.0}, "wider than the search"),
-    ({"FINE-DOPPLER-STEP-HZ": 500.0}, "coarser than the bin"),
+    ({"FINE-DOPPLER-STEP-HZ": 2000.0}, "coarser than the bin"),
+    # The coarse search shifts the spectrum by whole FFT bins: at 1 ms a bin is
+    # 1000 Hz, so half of it is not a step.
+    ({"DOPPLER-STEP-HZ": 500.0, "FINE-DOPPLER-STEP-HZ": 10.0}, "FFT bin"),
     # Integration: not a whole code period, longer than half a data bit,
     # and zero.
     ({"COH-TIME-S": 0.0015}, "code period"),
@@ -151,6 +154,22 @@ def test_rejects_and_keeps_the_previous_values(store, changes, expected):
         store.update(changes)
 
     assert dict(store.snapshot()) == BOOT
+
+
+def test_a_step_that_was_valid_is_refused_when_the_integration_time_changes(store):
+    """
+    500 Hz is two FFT bins at 2 ms and half a bin at 1 ms, so whether the step
+    is acceptable depends on the integration time, and a request that only
+    moves the integration time can invalidate a step it never mentioned. If it
+    got through, the next scan would raise inside the acquisition thread.
+    """
+    store.update({"COH-TIME-S": 0.002, "DOPPLER-STEP-HZ": 500.0})
+    held = dict(store.snapshot())
+
+    with pytest.raises(ValueError, match="FFT bin"):
+        store.update({"COH-TIME-S": 0.001})
+
+    assert dict(store.snapshot()) == held
 
 
 def test_rejects_a_search_space_too_large_to_scan(store):
@@ -317,13 +336,13 @@ def test_post_reaches_the_store_the_dsp_reads(api):
     """
     client, store = api
 
-    state = client.update({"DOPPLER-MAX-HZ": 6000.0, "DOPPLER-STEP-HZ": 250.0})
+    state = client.update({"DOPPLER-MAX-HZ": 6000.0, "DOPPLER-STEP-HZ": 2000.0})
 
     assert store.snapshot()["DOPPLER-MAX-HZ"] == 6000.0
-    assert store.snapshot()["DOPPLER-STEP-HZ"] == 250.0
+    assert store.snapshot()["DOPPLER-STEP-HZ"] == 2000.0
     # And the reply states the consequence, not just the request.
     assert state["doppler_bins"] == doppler_bins(store.snapshot())
-    assert state["doppler_bins"] == 49
+    assert state["doppler_bins"] == 7
 
 
 def test_post_of_a_bad_value_is_refused_with_the_reason(api):
@@ -389,12 +408,8 @@ def test_a_posted_change_reaches_the_correlator(api):
         return acquire_prn(samples, local_code, scan_params, FS_HZ,
                            scan_params["FIF-HZ"])
 
-    # The coarse search shifts the spectrum, so its step is a whole number of
-    # the 1 kHz FFT bin of a 1 ms integration.
-    client.update({"DOPPLER-STEP-HZ": 1000.0})
-
     before = acquire()
-    assert before["DOPPLER-GRID-HZ"].size == doppler_bins(store.snapshot()) == 19
+    assert before["DOPPLER-GRID-HZ"].size == doppler_bins(BOOT) == 19
 
     client.update({"DOPPLER-MAX-HZ": 3000.0})
 
@@ -450,10 +465,6 @@ def test_a_posted_integration_time_resizes_the_blocks_and_the_replica(api):
                           scan_params["FIF-HZ"])
 
         return n_samples, n_needed, acq
-
-    # The coarse step is a whole number of FFT bins (1 kHz at 1 ms, 250 Hz at
-    # the 4 ms set below).
-    client.update({"DOPPLER-STEP-HZ": 1000.0})
 
     # 1 ms at 2.048 MSps is 2048 samples; 10 blocks of it is 20480.
     n_samples, n_needed, acq = acquire()
