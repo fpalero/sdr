@@ -211,6 +211,45 @@ def accumulate_search_space_fft_shift(samples, local_code, carrier_freqs_hz, par
     return search_space, block[:n_delays]
 
 
+def accumulate_search_space_batched_roll(samples, local_code, carrier_freqs_hz, params, fs_hz, n_delays, f_if_hz):
+    block_len = len(local_code)
+    n_freqs = len(carrier_freqs_hz)
+    
+    # 1. Precalcular espectro del código local
+    local_prn_spectrum = np.conj(scipy.fft.fft(local_code))
+    
+    # 2. Calcular los bins de desplazamiento
+    freq_resolution = fs_hz / block_len
+    doppler_shifts = carrier_freqs_hz - f_if_hz
+    shift_bins = np.round(doppler_shifts / freq_resolution).astype(int)
+    
+    # 3. MAGIA: Precalcular la matriz de índices para el Roll en Batch
+    # Creamos una matriz de índices de forma (n_freqs, block_len)
+    # Esto equivale a hacer np.roll N veces, pero sin copiar datos todavía
+    base_indices = np.arange(block_len)
+    roll_indices = (base_indices[None, :] - shift_bins[:, None]) % block_len
+    
+    search_space = np.zeros((n_freqs, n_delays))
+    
+    for i_block in range(params["N-NONCOH"]):
+        block = samples[i_block * block_len:(i_block + 1) * block_len]
+        
+        # 4. FFT del bloque: SOLO UNA VEZ (¡Ahorramos muchísimo tiempo!)
+        block_fft = scipy.fft.fft(block)
+        
+        # 5. Roll en Batch: Aplicamos la matriz de índices de golpe
+        # NumPy trae todos los espectros desplazados en una matriz 2D (n_freqs, block_len)
+        shifted_ffts = block_fft[roll_indices]
+        
+        # 6. Correlación e IFFT vectorizada
+        cross_correlation = scipy.fft.ifft(shifted_ffts * local_prn_spectrum[None, :], axis=1, workers=-1)
+        
+        # 7. Acumular potencia
+        search_space += np.abs(cross_correlation[:, :n_delays])**2
+        
+    return search_space, block[:n_delays]
+
+
 def accumulate_search_space(samples, local_code, carrier_freqs_hz, params, fs_hz, n_delays):
     """
     Search space of the non-coherent integration: sum of the search spaces
@@ -326,8 +365,8 @@ def acquire_prn(samples, local_code, params, fs_hz, fif_hz, noise_variance=None)
 
     # Step 1: Coarse search over the Doppler bins of the search space
     doppler_grid_hz = compute_doppler_grid(params["DOPPLER-MAX-HZ"], params["DOPPLER-STEP-HZ"])
-    search_space, last_block = accumulate_search_space_fft_shift(samples, local_code, doppler_grid_hz,
-                                                                 params, fs_hz, n_delays, fif_hz)
+    search_space, last_block = accumulate_search_space_batched_roll(samples, local_code, doppler_grid_hz,
+                                                                    params, fs_hz, n_delays, fif_hz)
     peak = compute_peak_estimates(search_space, doppler_grid_hz, params, fs_hz)
 
     # Step 2: Detection threshold: probability of false alarm of one bin
@@ -355,8 +394,8 @@ def acquire_prn(samples, local_code, params, fs_hz, fif_hz, noise_variance=None)
     if acq["DETECTED"]:
         fine_grid_hz = peak["DOPPLER-HZ"] + compute_doppler_grid(params["DOPPLER-STEP-HZ"],
                                                                  params["FINE-DOPPLER-STEP-HZ"])
-        fine_search_space, last_block = accumulate_search_space_fft_shift(samples, local_code, fine_grid_hz,
-                                                                          params, fs_hz, n_delays, fif_hz)
+        fine_search_space, last_block = accumulate_search_space_batched_roll(samples, local_code, fine_grid_hz,
+                                                                             params, fs_hz, n_delays, fif_hz)
         fine_peak = compute_peak_estimates(fine_search_space, fine_grid_hz, params, fs_hz)
         acq["DOPPLER-HZ"] = fine_peak["DOPPLER-HZ"]
         acq["CODE-DELAY-CHIPS"] = fine_peak["CODE-DELAY-CHIPS"]
