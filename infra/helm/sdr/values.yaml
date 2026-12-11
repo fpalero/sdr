@@ -10,12 +10,12 @@
 receiver:
   image:
     repository: signus-sdr
-    tag: "0.1.0"
+    tag: "0.1.1"
 
 ui:
   image:
     repository: signus-sdr-ui
-    tag: "0.1.0"
+    tag: "0.1.1"
 
 imagePullPolicy: Never
 
