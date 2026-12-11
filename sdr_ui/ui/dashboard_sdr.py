@@ -61,17 +61,22 @@ APPLY_PERIOD_S = 0.3
 
 # What the sidebar offers for each parameter. Not the receiver's limits,
 # which it reports itself and enforces either way: these are the settings
-# worth trying. The Doppler bin sizes bracket the 125 Hz the receiver ships
-# with, by halves either way; the fine steps go down to 1 Hz, past the point
-# where the estimate is noise-limited rather than grid-limited; the
-# false-alarm rates span the range over which a scan goes from reporting
-# constant spurious detections to missing weak satellites.
+# worth trying. The Doppler bin sizes are multiples of 1000 Hz: the coarse
+# search shifts the spectrum by whole FFT bins, 1/coherent time wide, and a
+# multiple of 1 kHz is a whole number of them at every coherent time offered
+# below (bins of 1000, 500, 250, 200 and 100 Hz). The fine search sweeps one
+# coarse bin either side of the peak, so its step sets how many exact
+# correlations each detected satellite costs, 2 * coarse / fine + 1: the fine
+# steps start at 10 Hz, 201 of them for a 1 kHz coarse bin, and no finer
+# since a coherent integration cannot resolve a Doppler much below that
+# anyway; the false-alarm rates span the range over which a scan goes from
+# reporting constant spurious detections to missing weak satellites.
 #
 # A value the receiver is already using is added to the list it belongs to,
 # so a receiver started from an edited signus.cfg shows its own setting
 # rather than silently snapping to the nearest offered one.
-DOPPLER_STEP_CHOICES_HZ = (25, 50, 125, 250, 500)
-FINE_STEP_CHOICES_HZ = (1, 5, 10, 25, 50)
+DOPPLER_STEP_CHOICES_HZ = (1000, 2000, 3000, 4000)
+FINE_STEP_CHOICES_HZ = (10, 25, 50, 100, 250)
 PFA_CHOICES = (1e-2, 1e-3, 1e-4, 1e-5, 1e-6, 1e-7, 1e-8)
 
 # Coherent integration times, in seconds, offered as whole numbers of the
@@ -90,8 +95,8 @@ TUNING_FALLBACK = {
     "COH-TIME-S": 0.001,
     "N-NONCOH": 10,
     "DOPPLER-MAX-HZ": 9000.0,
-    "DOPPLER-STEP-HZ": 125.0,
-    "FINE-DOPPLER-STEP-HZ": 10.0,
+    "DOPPLER-STEP-HZ": 1000.0,
+    "FINE-DOPPLER-STEP-HZ": 50.0,
     "PFA": 1e-3,
     "MIN-ELEVATION-DEG": 0.0,
 }
@@ -366,10 +371,12 @@ with ui.sidebar(width=330, open="desktop"):
                                 choices=_choices(DOPPLER_STEP_CHOICES_HZ,
                                                  _values["DOPPLER-STEP-HZ"]),
                                 selected="%g" % _values["DOPPLER-STEP-HZ"])
-                ("How finely the search range is divided. A bin much wider "
-                 "than 1/(2·coherent time) loses the peak between bins; a "
-                 "finer one costs one more correlation per satellite per "
-                 "block. Cannot be wider than the search range itself.")
+                ("How finely the search range is divided. Multiples of "
+                 "1000 Hz only: the search shifts the spectrum by whole FFT "
+                 "bins, which a multiple of 1 kHz is at every coherent time. "
+                 "A signal halfway between two bins arrives up to 3.9 dB "
+                 "weaker, so a wide bin can miss a weak satellite. Cannot "
+                 "be wider than the search range itself.")
 
             with ui.tooltip(placement="right"):
                 ui.input_select("fine_step", "Fine bin size [Hz]",
@@ -378,8 +385,11 @@ with ui.sidebar(width=330, open="desktop"):
                                 selected="%g" % _values["FINE-DOPPLER-STEP-HZ"])
                 ("Resolution of the second pass, run only where something was "
                  "found: one coarse bin either side of the peak, at this "
-                 "step. Sets how precisely the reported Doppler is known. "
-                 "Cannot be coarser than the bin it refines.")
+                 "step. Sets how precisely the reported Doppler is known, "
+                 "and costs one exact correlation per step for every "
+                 "satellite found: 10 Hz over a 1 kHz bin is 201 of them "
+                 "and several times the scan time of 50 Hz. Cannot be "
+                 "coarser than the bin it refines.")
 
         with ui.accordion_panel("Detection"):
             with ui.tooltip(placement="right"):

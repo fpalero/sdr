@@ -152,7 +152,7 @@ The GPS (`ACQ_GPS_*`) and Galileo (`ACQ_GAL_*`) parameters have the same meaning
 | `ACQ_<SYS>_N_NONCOH` | `10` | `10` | Number of non-coherent integrations. |
 | `ACQ_<SYS>_DOPPLER_MAX_HZ` | `9000` | `9000` | Search Doppler bins from −max to +max (Hz). |
 | `ACQ_<SYS>_DOPPLER_STEP_HZ` | `1000` | `125` | Doppler bin size of the coarse search (Hz). For GPS, a multiple of `1 / ACQ_GPS_COH_TIME_S` (1000 Hz for 1 ms), because the coarse search shifts the spectrum by whole FFT bins. |
-| `ACQ_<SYS>_FINE_DOPPLER_STEP_HZ` | `10` | `10` | Doppler bin size of the fine search around the detected Doppler (Hz). |
+| `ACQ_<SYS>_FINE_DOPPLER_STEP_HZ` | `50` | `10` | Doppler bin size of the fine search around the detected Doppler (Hz). It sweeps one coarse bin either side, so 2 × coarse step / this + 1 correlations per satellite found. |
 | `ACQ_<SYS>_PFA` | `0.001` | `0.001` | Probability of false alarm of the search of one PRN. |
 | `ACQ_WRITE_PLOTS` | `0` | | Write the acquisition figures to `OUT/ACQ/figures/` (both systems). |
 
